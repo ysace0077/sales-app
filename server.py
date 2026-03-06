@@ -46,7 +46,7 @@ def get_db_connection():
 async def startup_event():
     """서버 시작 시 DB 연결 테스트"""
     print("=" * 60)
-    print("🚀 판매 데이터 관리 시스템 시작")
+    print("🚀 판매 데이터 관리 시스템 시작 v2.0")
     print("=" * 60)
     print(f"📌 연결 정보: {PG_HOST}:{PG_PORT}")
     print(f"📌 사용자: {PG_USER}")
