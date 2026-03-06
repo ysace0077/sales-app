@@ -10,6 +10,11 @@ from psycopg2.extras import RealDictCursor
 from datetime import datetime
 from typing import Optional
 import io
+import logging
+
+# 로깅 설정
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # Matplotlib 설정
 try:
@@ -22,7 +27,7 @@ try:
         pass
     plt.rcParams['axes.unicode_minus'] = False
 except Exception as e:
-    print(f"Matplotlib setup warning: {e}")
+    logger.error(f"Matplotlib setup warning: {e}")
 
 from config import PG_HOST, PG_USER, PG_PASS, PG_DB, PG_PORT, TABLE_ACE, TABLE_ESSA, SELLERS
 import os
@@ -33,7 +38,11 @@ app = FastAPI(title="Sales Data Management System")
 if os.path.exists("static"):
     app.mount("/static", StaticFiles(directory="static"), name="static")
 else:
-    print("Warning: static folder not found")
+    logger.warning("static folder not found")
+
+def quote_identifier(name):
+    """PostgreSQL 식별자를 따옴표로 감싸기"""
+    return f'"{name}"'
 
 def get_db_connection():
     """PostgreSQL 데이터베이스 연결"""
@@ -76,6 +85,21 @@ async def startup_event():
 async def read_root():
     """메인 페이지"""
     return FileResponse("static/index.html")
+
+@app.get("/test/db")
+async def test_db():
+    """DB 연결 테스트"""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) FROM data_ACE")
+        count = cursor.fetchone()[0]
+        cursor.close()
+        conn.close()
+        return {"status": "ok", "ace_count": count}
+    except Exception as e:
+        logger.error(f"DB test error: {e}", exc_info=True)
+        return {"status": "error", "message": str(e)}
 
 # ACE 데이터 API
 @app.get("/api/ACE/list")
@@ -290,7 +314,7 @@ async def get_sales_summary(
                 COALESCE(AVG(금액), 0) as avg_amount,
                 COUNT(DISTINCT 고객명) as unique_customers,
                 COUNT(DISTINCT 판매자) as active_sellers
-            FROM {table}
+            FROM {quote_identifier(table)}
             WHERE 날짜 BETWEEN %s AND %s
         """
         cursor.execute(query, (start_date, end_date))
@@ -305,9 +329,7 @@ async def get_sales_summary(
             "active_sellers": int(result['active_sellers']) if result['active_sellers'] else 0
         }
     except Exception as e:
-        print(f"Error in get_sales_summary: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.error(f"Error in get_sales_summary: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
     finally:
         if conn:

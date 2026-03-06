@@ -32,9 +32,9 @@ EXCEL_PATH = os.getenv('EXCEL_PATH', r"C:\Users\3vict\Dropbox\data\SQUARE_DATA\�
 # 판매자 목록
 SELLERS = ["전광훈", "이호만", "이창훈", "박정은", "김승진", "임재상", "김경선", "강민주", "오희정"]
 
-# 테이블 이름 (따옴표로 감싸서 대소문자 구분)
-TABLE_ACE = '"data_ACE"'
-TABLE_ESSA = '"data_ESSA"'
+# 테이블 이름
+TABLE_ACE = "data_ACE"
+TABLE_ESSA = "data_ESSA"
 
 # 설정 확인
 print(f"Config loaded - DB: {PG_HOST}:{PG_PORT}")
