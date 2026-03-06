@@ -224,6 +224,30 @@ async def get_calendar(
     finally:
         conn.close()
 
+@app.get("/api/sales/daily")
+async def get_sales_daily(
+    start_date: str = Query(...),
+    end_date: str = Query(...),
+    table: str = Query("data_ACE")
+):
+    """일별 매출 데이터 조회"""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+        query = f"""
+            SELECT 날짜, 판매자, 고객명, 품목, 수량, 단가, 금액, 비고
+            FROM {table}
+            WHERE 날짜 BETWEEN %s AND %s
+            ORDER BY 날짜, 판매자
+        """
+        cursor.execute(query, (start_date, end_date))
+        results = cursor.fetchall()
+        return {"data": results}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        conn.close()
+
 @app.get("/api/sales/summary")
 async def get_sales_summary(
     start_date: str = Query(...),
@@ -446,6 +470,160 @@ async def get_monthly_calendar(
         cursor.execute(query, (year, month))
         results = cursor.fetchall()
         return {"data": results}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        conn.close()
+
+# ESSA 데이터 API (ACE와 동일한 구조)
+@app.get("/api/ESSA/list")
+async def get_essa_list(
+    search: str = Query(""),
+    seller: str = Query(""),
+    year: str = Query(""),
+    month: str = Query(""),
+    page: int = Query(1, ge=1),
+    size: int = Query(50, ge=1, le=200)
+):
+    """ESSA 데이터 목록 조회"""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+        
+        where_clauses = []
+        params = []
+        
+        if search:
+            where_clauses.append("(고객명 LIKE %s OR 품목 LIKE %s)")
+            params.extend([f'%{search}%', f'%{search}%'])
+        
+        if seller:
+            where_clauses.append("판매자 = %s")
+            params.append(seller)
+        
+        if year and month:
+            where_clauses.append("EXTRACT(YEAR FROM 날짜) = %s AND EXTRACT(MONTH FROM 날짜) = %s")
+            params.extend([int(year), int(month)])
+        elif year:
+            where_clauses.append("EXTRACT(YEAR FROM 날짜) = %s")
+            params.append(int(year))
+        
+        where_sql = " AND ".join(where_clauses) if where_clauses else "1=1"
+        
+        count_query = f"SELECT COUNT(*) as total FROM {TABLE_ESSA} WHERE {where_sql}"
+        cursor.execute(count_query, params)
+        total = cursor.fetchone()['total']
+        
+        offset = (page - 1) * size
+        query = f"""
+            SELECT 날짜, 판매자, 고객명, 품목, 수량, 단가, 금액, 비고
+            FROM {TABLE_ESSA}
+            WHERE {where_sql}
+            ORDER BY 날짜 DESC
+            LIMIT %s OFFSET %s
+        """
+        cursor.execute(query, params + [size, offset])
+        results = cursor.fetchall()
+        
+        return {
+            "data": results,
+            "total": total,
+            "page": page,
+            "size": size,
+            "total_pages": (total + size - 1) // size
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        conn.close()
+
+@app.get("/api/ESSA/sellers-list")
+async def get_essa_sellers_list():
+    """ESSA 판매자 목록"""
+    return {"sellers": SELLERS}
+
+@app.get("/api/ESSA/years")
+async def get_essa_years():
+    """ESSA 연도 목록"""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        query = f"SELECT DISTINCT EXTRACT(YEAR FROM 날짜) as year FROM {TABLE_ESSA} ORDER BY year DESC"
+        cursor.execute(query)
+        years = [int(row[0]) for row in cursor.fetchall()]
+        return {"years": years}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        conn.close()
+
+@app.get("/api/ESSA/purposes")
+async def get_essa_purposes():
+    """ESSA 용도 목록"""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        query = f"SELECT DISTINCT 품목 FROM {TABLE_ESSA} WHERE 품목 IS NOT NULL ORDER BY 품목"
+        cursor.execute(query)
+        purposes = [row[0] for row in cursor.fetchall() if row[0]]
+        return {"purposes": purposes[:50] if purposes else []}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        conn.close()
+
+@app.get("/api/ESSA/customer-filters")
+async def get_essa_customer_filters():
+    """ESSA 고객 필터 목록"""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        query = f"SELECT DISTINCT 고객명 FROM {TABLE_ESSA} WHERE 고객명 IS NOT NULL ORDER BY 고객명 LIMIT 100"
+        cursor.execute(query)
+        customers = [row[0] for row in cursor.fetchall() if row[0]]
+        return {"customers": customers}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        conn.close()
+
+@app.get("/api/ESSA/calendar")
+async def get_essa_calendar(
+    year: int = Query(...),
+    month: int = Query(..., ge=1, le=12),
+    seller: str = Query("")
+):
+    """ESSA 월별 캘린더 데이터"""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+        
+        where_clauses = [
+            "EXTRACT(YEAR FROM 날짜) = %s",
+            "EXTRACT(MONTH FROM 날짜) = %s"
+        ]
+        params = [year, month]
+        
+        if seller:
+            where_clauses.append("판매자 = %s")
+            params.append(seller)
+        
+        where_sql = " AND ".join(where_clauses)
+        
+        query = f"""
+            SELECT 
+                날짜,
+                SUM(금액) as daily_total,
+                COUNT(*) as count
+            FROM {TABLE_ESSA}
+            WHERE {where_sql}
+            GROUP BY 날짜
+            ORDER BY 날짜
+        """
+        cursor.execute(query, params)
+        results = cursor.fetchall()
+        
+        return {"data": results if results else []}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
