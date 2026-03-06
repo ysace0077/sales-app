@@ -88,8 +88,9 @@ async def get_ace_list(
     size: int = Query(50, ge=1, le=200)
 ):
     """ACE 데이터 목록 조회"""
-    conn = get_db_connection()
+    conn = None
     try:
+        conn = get_db_connection()
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         
         where_clauses = []
@@ -129,6 +130,11 @@ async def get_ace_list(
         cursor.execute(query, params + [size, offset])
         results = cursor.fetchall()
         
+        # 날짜를 문자열로 변환
+        for row in results:
+            if row.get('날짜'):
+                row['날짜'] = str(row['날짜'])
+        
         return {
             "data": results,
             "total": total,
@@ -137,9 +143,13 @@ async def get_ace_list(
             "total_pages": (total + size - 1) // size
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"Error in get_ace_list: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
     finally:
-        conn.close()
+        if conn:
+            conn.close()
 
 @app.get("/api/ACE/sellers-list")
 async def get_sellers_list():
@@ -500,8 +510,9 @@ async def get_essa_list(
     size: int = Query(50, ge=1, le=200)
 ):
     """ESSA 데이터 목록 조회"""
-    conn = get_db_connection()
+    conn = None
     try:
+        conn = get_db_connection()
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         
         where_clauses = []
@@ -539,6 +550,11 @@ async def get_essa_list(
         cursor.execute(query, params + [size, offset])
         results = cursor.fetchall()
         
+        # 날짜를 문자열로 변환
+        for row in results:
+            if row.get('날짜'):
+                row['날짜'] = str(row['날짜'])
+        
         return {
             "data": results,
             "total": total,
@@ -547,9 +563,13 @@ async def get_essa_list(
             "total_pages": (total + size - 1) // size
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"Error in get_essa_list: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
     finally:
-        conn.close()
+        if conn:
+            conn.close()
 
 @app.get("/api/ESSA/sellers-list")
 async def get_essa_sellers_list():
