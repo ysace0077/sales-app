@@ -25,11 +25,15 @@ except Exception as e:
     print(f"Matplotlib setup warning: {e}")
 
 from config import PG_HOST, PG_USER, PG_PASS, PG_DB, PG_PORT, TABLE_ACE, TABLE_ESSA, SELLERS
+import os
 
 app = FastAPI(title="Sales Data Management System")
 
-# 정적 파일 서빙
-app.mount("/static", StaticFiles(directory="static"), name="static")
+# 정적 파일 서빙 (폴더가 있을 때만)
+if os.path.exists("static"):
+    app.mount("/static", StaticFiles(directory="static"), name="static")
+else:
+    print("Warning: static folder not found")
 
 def get_db_connection():
     """PostgreSQL 데이터베이스 연결"""
