@@ -8,24 +8,28 @@ from fastapi.responses import FileResponse, Response
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from datetime import datetime
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
-import io
 from typing import Optional
+import io
+
+# Matplotlib 설정
+try:
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    try:
+        plt.rcParams['font.family'] = 'DejaVu Sans'
+    except:
+        pass
+    plt.rcParams['axes.unicode_minus'] = False
+except Exception as e:
+    print(f"Matplotlib setup warning: {e}")
+
 from config import PG_HOST, PG_USER, PG_PASS, PG_DB, PG_PORT, TABLE_ACE, TABLE_ESSA, SELLERS
 
-app = FastAPI(title="판매 데이터 관리 시스템")
+app = FastAPI(title="Sales Data Management System")
 
 # 정적 파일 서빙
 app.mount("/static", StaticFiles(directory="static"), name="static")
-
-# 한글 폰트 설정 (Linux 환경용)
-try:
-    plt.rcParams['font.family'] = 'DejaVu Sans'
-except:
-    pass
-plt.rcParams['axes.unicode_minus'] = False
 
 def get_db_connection():
     """PostgreSQL 데이터베이스 연결"""
@@ -46,21 +50,23 @@ def get_db_connection():
 async def startup_event():
     """서버 시작 시 DB 연결 테스트"""
     print("=" * 60)
-    print("🚀 판매 데이터 관리 시스템 시작 v2.0")
+    print("Sales Data Management System v2.0")
     print("=" * 60)
-    print(f"📌 연결 정보: {PG_HOST}:{PG_PORT}")
-    print(f"📌 사용자: {PG_USER}")
+    print(f"DB Host: {PG_HOST}:{PG_PORT}")
+    print(f"DB User: {PG_USER}")
     print("=" * 60)
-    print("🚀 서버 시작 중...")
+    print("Starting server...")
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
         cursor.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='public'")
         tables = [row[0] for row in cursor.fetchall()]
-        print(f"✅ DB 연결 성공! 테이블 목록: {tables}")
+        print(f"DB connected! Tables: {tables}")
+        cursor.close()
         conn.close()
     except Exception as e:
-        print(f"❌ DB 연결 실패: {e}")
+        print(f"DB connection failed: {e}")
+        # 서버는 계속 시작되도록 함
 
 @app.get("/")
 async def read_root():
