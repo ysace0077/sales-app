@@ -279,14 +279,15 @@ async def get_sales_summary(
     table: str = Query("data_ACE")
 ):
     """매출 요약 통계"""
-    conn = get_db_connection()
+    conn = None
     try:
+        conn = get_db_connection()
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
             SELECT 
                 COUNT(*) as total_count,
-                SUM(금액) as total_amount,
-                AVG(금액) as avg_amount,
+                COALESCE(SUM(금액), 0) as total_amount,
+                COALESCE(AVG(금액), 0) as avg_amount,
                 COUNT(DISTINCT 고객명) as unique_customers,
                 COUNT(DISTINCT 판매자) as active_sellers
             FROM {table}
@@ -294,11 +295,23 @@ async def get_sales_summary(
         """
         cursor.execute(query, (start_date, end_date))
         result = cursor.fetchone()
-        return result
+        
+        # Decimal을 float로 변환
+        return {
+            "total_count": int(result['total_count']) if result['total_count'] else 0,
+            "total_amount": float(result['total_amount']) if result['total_amount'] else 0,
+            "avg_amount": float(result['avg_amount']) if result['avg_amount'] else 0,
+            "unique_customers": int(result['unique_customers']) if result['unique_customers'] else 0,
+            "active_sellers": int(result['active_sellers']) if result['active_sellers'] else 0
+        }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"Error in get_sales_summary: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
     finally:
-        conn.close()
+        if conn:
+            conn.close()
 
 @app.get("/api/sales/by-seller")
 async def get_sales_by_seller(
@@ -307,8 +320,9 @@ async def get_sales_by_seller(
     table: str = Query("data_ACE")
 ):
     """판매자별 매출 통계"""
-    conn = get_db_connection()
+    conn = None
     try:
+        conn = get_db_connection()
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
             SELECT 
@@ -323,11 +337,26 @@ async def get_sales_by_seller(
         """
         cursor.execute(query, (start_date, end_date))
         results = cursor.fetchall()
-        return {"data": results}
+        
+        # 데이터 직렬화
+        serialized_results = []
+        for row in results:
+            serialized_results.append({
+                "판매자": row['판매자'],
+                "count": int(row['count']) if row.get('count') else 0,
+                "total_amount": float(row['total_amount']) if row.get('total_amount') else 0,
+                "avg_amount": float(row['avg_amount']) if row.get('avg_amount') else 0
+            })
+        
+        return {"data": serialized_results}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"Error in get_sales_by_seller: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
     finally:
-        conn.close()
+        if conn:
+            conn.close()
 
 @app.get("/api/chart/seller-sales")
 async def get_seller_sales_chart(
@@ -479,8 +508,9 @@ async def get_monthly_calendar(
     table: str = Query("data_ACE")
 ):
     """월별 캘린더 데이터"""
-    conn = get_db_connection()
+    conn = None
     try:
+        conn = get_db_connection()
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         
         query = f"""
@@ -493,11 +523,25 @@ async def get_monthly_calendar(
         """
         cursor.execute(query, (year, month))
         results = cursor.fetchall()
-        return {"data": results}
+        
+        # 데이터 직렬화
+        serialized_results = []
+        for row in results:
+            serialized_results.append({
+                "날짜": str(row['날짜']) if row.get('날짜') else None,
+                "daily_total": float(row['daily_total']) if row.get('daily_total') else 0,
+                "count": int(row['count']) if row.get('count') else 0
+            })
+        
+        return {"data": serialized_results}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"Error in get_monthly_calendar: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
     finally:
-        conn.close()
+        if conn:
+            conn.close()
 
 # ESSA 데이터 API (ACE와 동일한 구조)
 @app.get("/api/ESSA/list")
