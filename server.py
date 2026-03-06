@@ -160,7 +160,22 @@ async def get_purposes():
         query = f"SELECT DISTINCT 품목 FROM {TABLE_ACE} WHERE 품목 IS NOT NULL ORDER BY 품목"
         cursor.execute(query)
         purposes = [row[0] for row in cursor.fetchall() if row[0]]
-        return {"purposes": purposes[:50]}  # 상위 50개만
+        return {"purposes": purposes[:50] if purposes else []}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        conn.close()
+
+@app.get("/api/ACE/customer-filters")
+async def get_customer_filters():
+    """고객 필터 목록"""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        query = f"SELECT DISTINCT 고객명 FROM {TABLE_ACE} WHERE 고객명 IS NOT NULL ORDER BY 고객명 LIMIT 100"
+        cursor.execute(query)
+        customers = [row[0] for row in cursor.fetchall() if row[0]]
+        return {"customers": customers}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
@@ -202,12 +217,8 @@ async def get_calendar(
         cursor.execute(query, params)
         results = cursor.fetchall()
         
-        if not results:
-            raise HTTPException(status_code=404, detail="해당 기간의 데이터가 없습니다")
-        
-        return {"data": results}
-    except HTTPException:
-        raise
+        # 데이터가 없어도 빈 배열 반환
+        return {"data": results if results else []}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
