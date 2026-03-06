@@ -157,14 +157,18 @@ async def get_purposes():
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        query = f"SELECT DISTINCT 품목 FROM {TABLE_ACE} WHERE 품목 IS NOT NULL ORDER BY 품목"
+        query = f"SELECT DISTINCT 품목 FROM {TABLE_ACE} WHERE 품목 IS NOT NULL AND 품목 != '' ORDER BY 품목"
         cursor.execute(query)
-        purposes = [row[0] for row in cursor.fetchall() if row[0]]
+        purposes = [row[0] for row in cursor.fetchall() if row[0] and str(row[0]).strip()]
+        # 빈 배열이라도 항상 배열 반환
         return {"purposes": purposes[:50] if purposes else []}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"purposes 조회 오류: {e}")
+        # 오류 시에도 빈 배열 반환
+        return {"purposes": []}
     finally:
-        conn.close()
+        if conn:
+            conn.close()
 
 @app.get("/api/ACE/customer-filters")
 async def get_customer_filters():
@@ -563,14 +567,16 @@ async def get_essa_purposes():
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        query = f"SELECT DISTINCT 품목 FROM {TABLE_ESSA} WHERE 품목 IS NOT NULL ORDER BY 품목"
+        query = f"SELECT DISTINCT 품목 FROM {TABLE_ESSA} WHERE 품목 IS NOT NULL AND 품목 != '' ORDER BY 품목"
         cursor.execute(query)
-        purposes = [row[0] for row in cursor.fetchall() if row[0]]
+        purposes = [row[0] for row in cursor.fetchall() if row[0] and str(row[0]).strip()]
         return {"purposes": purposes[:50] if purposes else []}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"ESSA purposes 조회 오류: {e}")
+        return {"purposes": []}
     finally:
-        conn.close()
+        if conn:
+            conn.close()
 
 @app.get("/api/ESSA/customer-filters")
 async def get_essa_customer_filters():
