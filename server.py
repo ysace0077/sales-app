@@ -74,10 +74,10 @@ def cd(alias: str, table: str = "data_ace") -> str:
     return f'"{col_map[alias]}"::DATE'
 
 def cn(alias: str, table: str = "data_ace") -> str:
-    """숫자 컬럼: TEXT일 수 있으므로 → NUMERIC (두 테이블 모두 안전)"""
+    """숫자 컬럼: NUMERIC으로 캐스팅 (NULL이면 0 반환)"""
     col_map = COL_ESSA if table.lower() == "data_essa" else COL
-    # NULLIF로 빈 문자열을 NULL로 변환 후 NUMERIC 캐스팅, NULL이면 0 반환
-    return f'COALESCE(NULLIF(TRIM("{col_map[alias]}"), \'\')::NUMERIC, 0)'
+    # 숫자 타입이므로 TRIM 없이 바로 COALESCE 사용
+    return f'COALESCE("{col_map[alias]}", 0)'
 
 def safe_table(name: str) -> str:
     normalized = name.lower()
