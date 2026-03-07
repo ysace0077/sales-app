@@ -12,19 +12,13 @@ from typing import Optional
 import io
 import logging
 
-# 로깅 설정
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Matplotlib 설정
 try:
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    try:
-        plt.rcParams['font.family'] = 'DejaVu Sans'
-    except:
-        pass
     plt.rcParams['axes.unicode_minus'] = False
 except Exception as e:
     logger.error(f"Matplotlib setup warning: {e}")
@@ -43,7 +37,8 @@ ALLOWED_TABLES = {"data_ace", "data_essa"}
 
 # ──────────────────────────────────────────────
 # 실제 DB 컬럼명 매핑
-# 날짜(판매일)는 TEXT 타입 → ::DATE 캐스팅 필요
+#   판매일 → TEXT  (::DATE 캐스팅 필요)
+#   합계   → data_ace: numeric / data_essa: TEXT  (::NUMERIC 캐스팅 필요)
 # ──────────────────────────────────────────────
 COL = {
     "날짜":  "판매일",
@@ -57,12 +52,16 @@ COL = {
 }
 
 def c(alias: str) -> str:
-    """컬럼 별칭 → 실제 컬럼명 (큰따옴표)"""
+    """컬럼명 (큰따옴표)"""
     return f'"{COL[alias]}"'
 
 def cd(alias: str) -> str:
-    """날짜 컬럼: TEXT → DATE 캐스팅 포함"""
+    """날짜 컬럼: TEXT → DATE"""
     return f'"{COL[alias]}"::DATE'
+
+def cn(alias: str) -> str:
+    """숫자 컬럼: TEXT일 수 있으므로 → NUMERIC (두 테이블 모두 안전)"""
+    return f'"{COL[alias]}"::NUMERIC'
 
 def safe_table(name: str) -> str:
     normalized = name.lower()
@@ -95,14 +94,6 @@ async def startup_event():
         cursor.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='public'")
         tables = [row[0] for row in cursor.fetchall()]
         print(f"DB connected! Tables: {tables}")
-        for tbl in tables:
-            cursor.execute("""
-                SELECT column_name, data_type FROM information_schema.columns
-                WHERE table_schema='public' AND table_name=%s
-                ORDER BY ordinal_position
-            """, (tbl,))
-            cols = [(r[0], r[1]) for r in cursor.fetchall()]
-            print(f"  {tbl}: {cols}")
         cursor.close()
         conn.close()
     except Exception as e:
@@ -184,8 +175,8 @@ async def get_ace_list(
         query = f"""
             SELECT {cd("날짜")} as "날짜", {c("판매자")} as "판매자",
                    {c("고객명")} as "고객명", {c("품목")} as "품목",
-                   {c("수량")} as "수량", {c("단가")} as "단가",
-                   {c("금액")} as "금액", {c("비고")} as "비고"
+                   {c("수량")} as "수량", {cn("단가")} as "단가",
+                   {cn("금액")} as "금액", {c("비고")} as "비고"
             FROM {tbl} WHERE {where_sql}
             ORDER BY {cd("날짜")} DESC
             LIMIT %s OFFSET %s
@@ -262,7 +253,7 @@ async def get_calendar(year: int = Query(...), month: int = Query(..., ge=1, le=
             where_clauses.append(f'{c("판매자")} = %s')
             params.append(seller)
         query = f"""
-            SELECT {cd("날짜")} as "날짜", SUM({c("금액")}) as daily_total, COUNT(*) as count
+            SELECT {cd("날짜")} as "날짜", SUM({cn("금액")}) as daily_total, COUNT(*) as count
             FROM "{TABLE_ACE}" WHERE {" AND ".join(where_clauses)}
             GROUP BY {cd("날짜")} ORDER BY {cd("날짜")}
         """
@@ -285,8 +276,8 @@ async def get_sales_daily(start_date: str = Query(...), end_date: str = Query(..
         query = f"""
             SELECT {cd("날짜")} as "날짜", {c("판매자")} as "판매자",
                    {c("고객명")} as "고객명", {c("품목")} as "품목",
-                   {c("수량")} as "수량", {c("단가")} as "단가",
-                   {c("금액")} as "금액", {c("비고")} as "비고"
+                   {c("수량")} as "수량", {cn("단가")} as "단가",
+                   {cn("금액")} as "금액", {c("비고")} as "비고"
             FROM {tbl}
             WHERE {cd("날짜")} BETWEEN %s::DATE AND %s::DATE
             ORDER BY {cd("날짜")}, {c("판매자")}
@@ -309,8 +300,8 @@ async def get_sales_summary(start_date: str = Query(...), end_date: str = Query(
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
             SELECT COUNT(*) as total_count,
-                   COALESCE(SUM({c("금액")}), 0) as total_amount,
-                   COALESCE(AVG({c("금액")}), 0) as avg_amount,
+                   COALESCE(SUM({cn("금액")}), 0) as total_amount,
+                   COALESCE(AVG({cn("금액")}), 0) as avg_amount,
                    COUNT(DISTINCT {c("고객명")}) as unique_customers,
                    COUNT(DISTINCT {c("판매자")}) as active_sellers
             FROM {tbl}
@@ -343,8 +334,8 @@ async def get_sales_by_seller(start_date: str = Query(...), end_date: str = Quer
         query = f"""
             SELECT {c("판매자")} as "판매자",
                    COUNT(*) as count,
-                   SUM({c("금액")}) as total_amount,
-                   AVG({c("금액")}) as avg_amount
+                   SUM({cn("금액")}) as total_amount,
+                   AVG({cn("금액")}) as avg_amount
             FROM {tbl}
             WHERE {cd("날짜")} BETWEEN %s::DATE AND %s::DATE
             GROUP BY {c("판매자")} ORDER BY total_amount DESC
@@ -373,7 +364,7 @@ async def get_seller_sales_chart(start_date: str = Query(...), end_date: str = Q
     try:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
-            SELECT {c("판매자")} as "판매자", SUM({c("금액")}) as total
+            SELECT {c("판매자")} as "판매자", SUM({cn("금액")}) as total
             FROM {tbl}
             WHERE {cd("날짜")} BETWEEN %s::DATE AND %s::DATE
             GROUP BY {c("판매자")} ORDER BY total DESC
@@ -414,7 +405,7 @@ async def get_daily_trend_chart(start_date: str = Query(...), end_date: str = Qu
     try:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
-            SELECT {cd("날짜")} as "날짜", SUM({c("금액")}) as total
+            SELECT {cd("날짜")} as "날짜", SUM({cn("금액")}) as total
             FROM {tbl}
             WHERE {cd("날짜")} BETWEEN %s::DATE AND %s::DATE
             GROUP BY {cd("날짜")} ORDER BY {cd("날짜")}
@@ -458,7 +449,7 @@ async def search_customers(keyword: str = Query(..., min_length=1), table: str =
         query = f"""
             SELECT DISTINCT {c("고객명")} as "고객명",
                    COUNT(*) as purchase_count,
-                   SUM({c("금액")}) as total_amount,
+                   SUM({cn("금액")}) as total_amount,
                    MAX({cd("날짜")}) as last_purchase
             FROM {tbl}
             WHERE {c("고객명")} LIKE %s
@@ -482,7 +473,7 @@ async def get_customer_history(customer_name: str, table: str = Query("data_ace"
         query = f"""
             SELECT {cd("날짜")} as "날짜", {c("판매자")} as "판매자",
                    {c("품목")} as "품목", {c("수량")} as "수량",
-                   {c("단가")} as "단가", {c("금액")} as "금액",
+                   {cn("단가")} as "단가", {cn("금액")} as "금액",
                    {c("비고")} as "비고"
             FROM {tbl}
             WHERE {c("고객명")} = %s
@@ -507,7 +498,7 @@ async def get_monthly_calendar(
         conn = get_db_connection()
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
-            SELECT {cd("날짜")} as "날짜", SUM({c("금액")}) as daily_total, COUNT(*) as count
+            SELECT {cd("날짜")} as "날짜", SUM({cn("금액")}) as daily_total, COUNT(*) as count
             FROM {tbl}
             WHERE EXTRACT(YEAR FROM {cd("날짜")}) = %s
               AND EXTRACT(MONTH FROM {cd("날짜")}) = %s
@@ -566,8 +557,8 @@ async def get_essa_list(
         query = f"""
             SELECT {cd("날짜")} as "날짜", {c("판매자")} as "판매자",
                    {c("고객명")} as "고객명", {c("품목")} as "품목",
-                   {c("수량")} as "수량", {c("단가")} as "단가",
-                   {c("금액")} as "금액", {c("비고")} as "비고"
+                   {c("수량")} as "수량", {cn("단가")} as "단가",
+                   {cn("금액")} as "금액", {c("비고")} as "비고"
             FROM {tbl} WHERE {where_sql}
             ORDER BY {cd("날짜")} DESC LIMIT %s OFFSET %s
         """
@@ -643,7 +634,7 @@ async def get_essa_calendar(year: int = Query(...), month: int = Query(..., ge=1
             where_clauses.append(f'{c("판매자")} = %s')
             params.append(seller)
         query = f"""
-            SELECT {cd("날짜")} as "날짜", SUM({c("금액")}) as daily_total, COUNT(*) as count
+            SELECT {cd("날짜")} as "날짜", SUM({cn("금액")}) as daily_total, COUNT(*) as count
             FROM "{TABLE_ESSA}" WHERE {" AND ".join(where_clauses)}
             GROUP BY {cd("날짜")} ORDER BY {cd("날짜")}
         """
