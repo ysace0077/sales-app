@@ -81,6 +81,15 @@ async def startup_event():
         cursor.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='public'")
         tables = [row[0] for row in cursor.fetchall()]
         print(f"DB connected! Tables: {tables}")
+        # 컬럼명도 함께 출력
+        for tbl in tables:
+            cursor.execute("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema='public' AND table_name=%s
+                ORDER BY ordinal_position
+            """, (tbl,))
+            cols = [r[0] for r in cursor.fetchall()]
+            print(f"  {tbl} columns: {cols}")
         cursor.close()
         conn.close()
     except Exception as e:
@@ -104,6 +113,27 @@ async def test_db():
         return {"status": "ok", "ace_count": count}
     except Exception as e:
         logger.error(f"DB test error: {e}", exc_info=True)
+        return {"status": "error", "message": str(e)}
+
+@app.get("/test/columns")
+async def test_columns():
+    """실제 DB 컬럼명 확인 (디버그용)"""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        result = {}
+        for tbl in ["data_ace", "data_essa"]:
+            cursor.execute("""
+                SELECT column_name, data_type
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = %s
+                ORDER BY ordinal_position
+            """, (tbl,))
+            result[tbl] = [{"name": row[0], "type": row[1]} for row in cursor.fetchall()]
+        cursor.close()
+        conn.close()
+        return result
+    except Exception as e:
         return {"status": "error", "message": str(e)}
 
 # ACE 데이터 API
