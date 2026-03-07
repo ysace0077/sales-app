@@ -40,9 +40,15 @@ if os.path.exists("static"):
 else:
     logger.warning("static folder not found")
 
-def quote_identifier(name):
-    """PostgreSQL 식별자를 따옴표로 감싸기"""
-    return f'"{name}"'
+# 허용된 테이블 화이트리스트 (SQL 인젝션 방지)
+ALLOWED_TABLES = {"data_ace", "data_essa"}
+
+def safe_table(name: str) -> str:
+    """테이블명 소문자 변환 후 화이트리스트 검증"""
+    normalized = name.lower()
+    if normalized not in ALLOWED_TABLES:
+        raise HTTPException(status_code=400, detail=f"허용되지 않은 테이블: {name}")
+    return f'"{normalized}"'
 
 def get_db_connection():
     """PostgreSQL 데이터베이스 연결"""
@@ -79,7 +85,6 @@ async def startup_event():
         conn.close()
     except Exception as e:
         print(f"DB connection failed: {e}")
-        # 서버는 계속 시작되도록 함
 
 @app.get("/")
 async def read_root():
@@ -92,7 +97,7 @@ async def test_db():
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
-        cursor.execute("SELECT COUNT(*) FROM data_ACE")
+        cursor.execute(f'SELECT COUNT(*) FROM "{TABLE_ACE}"')
         count = cursor.fetchone()[0]
         cursor.close()
         conn.close()
@@ -116,49 +121,47 @@ async def get_ace_list(
     try:
         conn = get_db_connection()
         cursor = conn.cursor(cursor_factory=RealDictCursor)
-        
+
         where_clauses = []
         params = []
-        
+
         if search:
-            where_clauses.append("(고객명 LIKE %s OR 품목 LIKE %s)")
+            where_clauses.append('("고객명" LIKE %s OR "품목" LIKE %s)')
             params.extend([f'%{search}%', f'%{search}%'])
-        
+
         if seller:
-            where_clauses.append("판매자 = %s")
+            where_clauses.append('"판매자" = %s')
             params.append(seller)
-        
+
         if year and month:
-            where_clauses.append("EXTRACT(YEAR FROM 날짜) = %s AND EXTRACT(MONTH FROM 날짜) = %s")
+            where_clauses.append('EXTRACT(YEAR FROM "날짜") = %s AND EXTRACT(MONTH FROM "날짜") = %s')
             params.extend([int(year), int(month)])
         elif year:
-            where_clauses.append("EXTRACT(YEAR FROM 날짜) = %s")
+            where_clauses.append('EXTRACT(YEAR FROM "날짜") = %s')
             params.append(int(year))
-        
+
         where_sql = " AND ".join(where_clauses) if where_clauses else "1=1"
-        
-        # 총 개수 조회
-        count_query = f"SELECT COUNT(*) as total FROM {TABLE_ACE} WHERE {where_sql}"
+        tbl = f'"{TABLE_ACE}"'
+
+        count_query = f'SELECT COUNT(*) as total FROM {tbl} WHERE {where_sql}'
         cursor.execute(count_query, params)
         total = cursor.fetchone()['total']
-        
-        # 데이터 조회
+
         offset = (page - 1) * size
         query = f"""
-            SELECT 날짜, 판매자, 고객명, 품목, 수량, 단가, 금액, 비고
-            FROM {TABLE_ACE}
+            SELECT "날짜", "판매자", "고객명", "품목", "수량", "단가", "금액", "비고"
+            FROM {tbl}
             WHERE {where_sql}
-            ORDER BY 날짜 DESC
+            ORDER BY "날짜" DESC
             LIMIT %s OFFSET %s
         """
         cursor.execute(query, params + [size, offset])
         results = cursor.fetchall()
-        
-        # 날짜를 문자열로 변환
+
         for row in results:
             if row.get('날짜'):
                 row['날짜'] = str(row['날짜'])
-        
+
         return {
             "data": results,
             "total": total,
@@ -186,7 +189,7 @@ async def get_years():
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        query = f"SELECT DISTINCT EXTRACT(YEAR FROM 날짜) as year FROM {TABLE_ACE} ORDER BY year DESC"
+        query = f'SELECT DISTINCT EXTRACT(YEAR FROM "날짜") as year FROM "{TABLE_ACE}" ORDER BY year DESC'
         cursor.execute(query)
         years = [int(row[0]) for row in cursor.fetchall()]
         return {"years": years}
@@ -201,14 +204,12 @@ async def get_purposes():
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        query = f"SELECT DISTINCT 품목 FROM {TABLE_ACE} WHERE 품목 IS NOT NULL AND 품목 != '' ORDER BY 품목"
+        query = f'SELECT DISTINCT "품목" FROM "{TABLE_ACE}" WHERE "품목" IS NOT NULL AND "품목" != \'\' ORDER BY "품목"'
         cursor.execute(query)
         purposes = [row[0] for row in cursor.fetchall() if row[0] and str(row[0]).strip()]
-        # 빈 배열이라도 항상 배열 반환
         return {"purposes": purposes[:50] if purposes else []}
     except Exception as e:
         print(f"purposes 조회 오류: {e}")
-        # 오류 시에도 빈 배열 반환
         return {"purposes": []}
     finally:
         if conn:
@@ -220,7 +221,7 @@ async def get_customer_filters():
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        query = f"SELECT DISTINCT 고객명 FROM {TABLE_ACE} WHERE 고객명 IS NOT NULL ORDER BY 고객명 LIMIT 100"
+        query = f'SELECT DISTINCT "고객명" FROM "{TABLE_ACE}" WHERE "고객명" IS NOT NULL ORDER BY "고객명" LIMIT 100'
         cursor.execute(query)
         customers = [row[0] for row in cursor.fetchall() if row[0]]
         return {"customers": customers}
@@ -239,33 +240,28 @@ async def get_calendar(
     conn = get_db_connection()
     try:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
-        
+
         where_clauses = [
-            "EXTRACT(YEAR FROM 날짜) = %s",
-            "EXTRACT(MONTH FROM 날짜) = %s"
+            'EXTRACT(YEAR FROM "날짜") = %s',
+            'EXTRACT(MONTH FROM "날짜") = %s'
         ]
         params = [year, month]
-        
+
         if seller:
-            where_clauses.append("판매자 = %s")
+            where_clauses.append('"판매자" = %s')
             params.append(seller)
-        
+
         where_sql = " AND ".join(where_clauses)
-        
+
         query = f"""
-            SELECT 
-                날짜,
-                SUM(금액) as daily_total,
-                COUNT(*) as count
-            FROM {TABLE_ACE}
+            SELECT "날짜", SUM("금액") as daily_total, COUNT(*) as count
+            FROM "{TABLE_ACE}"
             WHERE {where_sql}
-            GROUP BY 날짜
-            ORDER BY 날짜
+            GROUP BY "날짜"
+            ORDER BY "날짜"
         """
         cursor.execute(query, params)
         results = cursor.fetchall()
-        
-        # 데이터가 없어도 빈 배열 반환
         return {"data": results if results else []}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -276,21 +272,24 @@ async def get_calendar(
 async def get_sales_daily(
     start_date: str = Query(...),
     end_date: str = Query(...),
-    table: str = Query("data_ACE")
+    table: str = Query("data_ace")
 ):
     """일별 매출 데이터 조회"""
     conn = get_db_connection()
+    tbl = safe_table(table)
     try:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
-            SELECT 날짜, 판매자, 고객명, 품목, 수량, 단가, 금액, 비고
-            FROM {table}
-            WHERE 날짜 BETWEEN %s AND %s
-            ORDER BY 날짜, 판매자
+            SELECT "날짜", "판매자", "고객명", "품목", "수량", "단가", "금액", "비고"
+            FROM {tbl}
+            WHERE "날짜" BETWEEN %s AND %s
+            ORDER BY "날짜", "판매자"
         """
         cursor.execute(query, (start_date, end_date))
         results = cursor.fetchall()
         return {"data": results}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
@@ -300,27 +299,26 @@ async def get_sales_daily(
 async def get_sales_summary(
     start_date: str = Query(...),
     end_date: str = Query(...),
-    table: str = Query("data_ACE")
+    table: str = Query("data_ace")
 ):
     """매출 요약 통계"""
     conn = None
+    tbl = safe_table(table)
     try:
         conn = get_db_connection()
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
-            SELECT 
+            SELECT
                 COUNT(*) as total_count,
-                COALESCE(SUM(금액), 0) as total_amount,
-                COALESCE(AVG(금액), 0) as avg_amount,
-                COUNT(DISTINCT 고객명) as unique_customers,
-                COUNT(DISTINCT 판매자) as active_sellers
-            FROM {quote_identifier(table)}
-            WHERE 날짜 BETWEEN %s AND %s
+                COALESCE(SUM("금액"), 0) as total_amount,
+                COALESCE(AVG("금액"), 0) as avg_amount,
+                COUNT(DISTINCT "고객명") as unique_customers,
+                COUNT(DISTINCT "판매자") as active_sellers
+            FROM {tbl}
+            WHERE "날짜" BETWEEN %s AND %s
         """
         cursor.execute(query, (start_date, end_date))
         result = cursor.fetchone()
-        
-        # Decimal을 float로 변환
         return {
             "total_count": int(result['total_count']) if result['total_count'] else 0,
             "total_amount": float(result['total_amount']) if result['total_amount'] else 0,
@@ -328,6 +326,8 @@ async def get_sales_summary(
             "unique_customers": int(result['unique_customers']) if result['unique_customers'] else 0,
             "active_sellers": int(result['active_sellers']) if result['active_sellers'] else 0
         }
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error in get_sales_summary: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
@@ -339,28 +339,28 @@ async def get_sales_summary(
 async def get_sales_by_seller(
     start_date: str = Query(...),
     end_date: str = Query(...),
-    table: str = Query("data_ACE")
+    table: str = Query("data_ace")
 ):
     """판매자별 매출 통계"""
     conn = None
+    tbl = safe_table(table)
     try:
         conn = get_db_connection()
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
-            SELECT 
-                판매자,
+            SELECT
+                "판매자",
                 COUNT(*) as count,
-                SUM(금액) as total_amount,
-                AVG(금액) as avg_amount
-            FROM {table}
-            WHERE 날짜 BETWEEN %s AND %s
-            GROUP BY 판매자
+                SUM("금액") as total_amount,
+                AVG("금액") as avg_amount
+            FROM {tbl}
+            WHERE "날짜" BETWEEN %s AND %s
+            GROUP BY "판매자"
             ORDER BY total_amount DESC
         """
         cursor.execute(query, (start_date, end_date))
         results = cursor.fetchall()
-        
-        # 데이터 직렬화
+
         serialized_results = []
         for row in results:
             serialized_results.append({
@@ -369,8 +369,9 @@ async def get_sales_by_seller(
                 "total_amount": float(row['total_amount']) if row.get('total_amount') else 0,
                 "avg_amount": float(row['avg_amount']) if row.get('avg_amount') else 0
             })
-        
         return {"data": serialized_results}
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"Error in get_sales_by_seller: {e}")
         import traceback
@@ -384,28 +385,29 @@ async def get_sales_by_seller(
 async def get_seller_sales_chart(
     start_date: str = Query(...),
     end_date: str = Query(...),
-    table: str = Query("data_ACE")
+    table: str = Query("data_ace")
 ):
     """판매자별 매출 차트"""
     conn = get_db_connection()
+    tbl = safe_table(table)
     try:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
-            SELECT 판매자, SUM(금액) as total
-            FROM {table}
-            WHERE 날짜 BETWEEN %s AND %s
-            GROUP BY 판매자
+            SELECT "판매자", SUM("금액") as total
+            FROM {tbl}
+            WHERE "날짜" BETWEEN %s AND %s
+            GROUP BY "판매자"
             ORDER BY total DESC
         """
         cursor.execute(query, (start_date, end_date))
         results = cursor.fetchall()
-        
+
         if not results:
             raise HTTPException(status_code=404, detail="데이터가 없습니다")
-        
+
         sellers = [r['판매자'] for r in results]
         amounts = [float(r['total']) for r in results]
-        
+
         fig, ax = plt.subplots(figsize=(10, 6))
         ax.bar(sellers, amounts, color='steelblue')
         ax.set_xlabel('Seller')
@@ -413,13 +415,14 @@ async def get_seller_sales_chart(
         ax.set_title(f'Sales by Seller ({start_date} ~ {end_date})')
         plt.xticks(rotation=45, ha='right')
         plt.tight_layout()
-        
+
         buf = io.BytesIO()
         plt.savefig(buf, format='png', dpi=100)
         buf.seek(0)
         plt.close()
-        
         return Response(content=buf.getvalue(), media_type="image/png")
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
@@ -429,28 +432,29 @@ async def get_seller_sales_chart(
 async def get_daily_trend_chart(
     start_date: str = Query(...),
     end_date: str = Query(...),
-    table: str = Query("data_ACE")
+    table: str = Query("data_ace")
 ):
     """일별 매출 추이 차트"""
     conn = get_db_connection()
+    tbl = safe_table(table)
     try:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
-            SELECT 날짜, SUM(금액) as total
-            FROM {table}
-            WHERE 날짜 BETWEEN %s AND %s
-            GROUP BY 날짜
-            ORDER BY 날짜
+            SELECT "날짜", SUM("금액") as total
+            FROM {tbl}
+            WHERE "날짜" BETWEEN %s AND %s
+            GROUP BY "날짜"
+            ORDER BY "날짜"
         """
         cursor.execute(query, (start_date, end_date))
         results = cursor.fetchall()
-        
+
         if not results:
             raise HTTPException(status_code=404, detail="데이터가 없습니다")
-        
+
         dates = [str(r['날짜']) for r in results]
         amounts = [float(r['total']) for r in results]
-        
+
         fig, ax = plt.subplots(figsize=(12, 6))
         ax.plot(dates, amounts, marker='o', linewidth=2, markersize=4)
         ax.set_xlabel('Date')
@@ -459,13 +463,14 @@ async def get_daily_trend_chart(
         ax.grid(True, alpha=0.3)
         plt.xticks(rotation=45, ha='right')
         plt.tight_layout()
-        
+
         buf = io.BytesIO()
         plt.savefig(buf, format='png', dpi=100)
         buf.seek(0)
         plt.close()
-        
         return Response(content=buf.getvalue(), media_type="image/png")
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
@@ -474,25 +479,28 @@ async def get_daily_trend_chart(
 @app.get("/api/customers/search")
 async def search_customers(
     keyword: str = Query(..., min_length=1),
-    table: str = Query("data_ACE")
+    table: str = Query("data_ace")
 ):
     """고객 검색"""
     conn = get_db_connection()
+    tbl = safe_table(table)
     try:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
-            SELECT DISTINCT 고객명, 
+            SELECT DISTINCT "고객명",
                    COUNT(*) as purchase_count,
-                   SUM(금액) as total_amount,
-                   MAX(날짜) as last_purchase
-            FROM {table}
-            WHERE 고객명 LIKE %s
-            GROUP BY 고객명
+                   SUM("금액") as total_amount,
+                   MAX("날짜") as last_purchase
+            FROM {tbl}
+            WHERE "고객명" LIKE %s
+            GROUP BY "고객명"
             ORDER BY total_amount DESC
         """
         cursor.execute(query, (f'%{keyword}%',))
         results = cursor.fetchall()
         return {"data": results}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
@@ -501,23 +509,26 @@ async def search_customers(
 @app.get("/api/customers/{customer_name}/history")
 async def get_customer_history(
     customer_name: str,
-    table: str = Query("data_ACE"),
+    table: str = Query("data_ace"),
     limit: int = Query(50, le=200)
 ):
     """고객 구매 이력"""
     conn = get_db_connection()
+    tbl = safe_table(table)
     try:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
-            SELECT 날짜, 판매자, 품목, 수량, 단가, 금액, 비고
-            FROM {table}
-            WHERE 고객명 = %s
-            ORDER BY 날짜 DESC
+            SELECT "날짜", "판매자", "품목", "수량", "단가", "금액", "비고"
+            FROM {tbl}
+            WHERE "고객명" = %s
+            ORDER BY "날짜" DESC
             LIMIT %s
         """
         cursor.execute(query, (customer_name, limit))
         results = cursor.fetchall()
         return {"data": results}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
@@ -527,26 +538,26 @@ async def get_customer_history(
 async def get_monthly_calendar(
     year: int = Query(...),
     month: int = Query(..., ge=1, le=12),
-    table: str = Query("data_ACE")
+    table: str = Query("data_ace")
 ):
     """월별 캘린더 데이터"""
     conn = None
+    tbl = safe_table(table)
     try:
         conn = get_db_connection()
         cursor = conn.cursor(cursor_factory=RealDictCursor)
-        
+
         query = f"""
-            SELECT 날짜, SUM(금액) as daily_total, COUNT(*) as count
-            FROM {table}
-            WHERE EXTRACT(YEAR FROM 날짜) = %s 
-              AND EXTRACT(MONTH FROM 날짜) = %s
-            GROUP BY 날짜
-            ORDER BY 날짜
+            SELECT "날짜", SUM("금액") as daily_total, COUNT(*) as count
+            FROM {tbl}
+            WHERE EXTRACT(YEAR FROM "날짜") = %s
+              AND EXTRACT(MONTH FROM "날짜") = %s
+            GROUP BY "날짜"
+            ORDER BY "날짜"
         """
         cursor.execute(query, (year, month))
         results = cursor.fetchall()
-        
-        # 데이터 직렬화
+
         serialized_results = []
         for row in results:
             serialized_results.append({
@@ -554,8 +565,9 @@ async def get_monthly_calendar(
                 "daily_total": float(row['daily_total']) if row.get('daily_total') else 0,
                 "count": int(row['count']) if row.get('count') else 0
             })
-        
         return {"data": serialized_results}
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"Error in get_monthly_calendar: {e}")
         import traceback
@@ -565,7 +577,7 @@ async def get_monthly_calendar(
         if conn:
             conn.close()
 
-# ESSA 데이터 API (ACE와 동일한 구조)
+# ESSA 데이터 API
 @app.get("/api/ESSA/list")
 async def get_essa_list(
     search: str = Query(""),
@@ -580,47 +592,47 @@ async def get_essa_list(
     try:
         conn = get_db_connection()
         cursor = conn.cursor(cursor_factory=RealDictCursor)
-        
+
         where_clauses = []
         params = []
-        
+
         if search:
-            where_clauses.append("(고객명 LIKE %s OR 품목 LIKE %s)")
+            where_clauses.append('("고객명" LIKE %s OR "품목" LIKE %s)')
             params.extend([f'%{search}%', f'%{search}%'])
-        
+
         if seller:
-            where_clauses.append("판매자 = %s")
+            where_clauses.append('"판매자" = %s')
             params.append(seller)
-        
+
         if year and month:
-            where_clauses.append("EXTRACT(YEAR FROM 날짜) = %s AND EXTRACT(MONTH FROM 날짜) = %s")
+            where_clauses.append('EXTRACT(YEAR FROM "날짜") = %s AND EXTRACT(MONTH FROM "날짜") = %s')
             params.extend([int(year), int(month)])
         elif year:
-            where_clauses.append("EXTRACT(YEAR FROM 날짜) = %s")
+            where_clauses.append('EXTRACT(YEAR FROM "날짜") = %s')
             params.append(int(year))
-        
+
         where_sql = " AND ".join(where_clauses) if where_clauses else "1=1"
-        
-        count_query = f"SELECT COUNT(*) as total FROM {TABLE_ESSA} WHERE {where_sql}"
+        tbl = f'"{TABLE_ESSA}"'
+
+        count_query = f'SELECT COUNT(*) as total FROM {tbl} WHERE {where_sql}'
         cursor.execute(count_query, params)
         total = cursor.fetchone()['total']
-        
+
         offset = (page - 1) * size
         query = f"""
-            SELECT 날짜, 판매자, 고객명, 품목, 수량, 단가, 금액, 비고
-            FROM {TABLE_ESSA}
+            SELECT "날짜", "판매자", "고객명", "품목", "수량", "단가", "금액", "비고"
+            FROM {tbl}
             WHERE {where_sql}
-            ORDER BY 날짜 DESC
+            ORDER BY "날짜" DESC
             LIMIT %s OFFSET %s
         """
         cursor.execute(query, params + [size, offset])
         results = cursor.fetchall()
-        
-        # 날짜를 문자열로 변환
+
         for row in results:
             if row.get('날짜'):
                 row['날짜'] = str(row['날짜'])
-        
+
         return {
             "data": results,
             "total": total,
@@ -648,7 +660,7 @@ async def get_essa_years():
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        query = f"SELECT DISTINCT EXTRACT(YEAR FROM 날짜) as year FROM {TABLE_ESSA} ORDER BY year DESC"
+        query = f'SELECT DISTINCT EXTRACT(YEAR FROM "날짜") as year FROM "{TABLE_ESSA}" ORDER BY year DESC'
         cursor.execute(query)
         years = [int(row[0]) for row in cursor.fetchall()]
         return {"years": years}
@@ -663,7 +675,7 @@ async def get_essa_purposes():
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        query = f"SELECT DISTINCT 품목 FROM {TABLE_ESSA} WHERE 품목 IS NOT NULL AND 품목 != '' ORDER BY 품목"
+        query = f'SELECT DISTINCT "품목" FROM "{TABLE_ESSA}" WHERE "품목" IS NOT NULL AND "품목" != \'\' ORDER BY "품목"'
         cursor.execute(query)
         purposes = [row[0] for row in cursor.fetchall() if row[0] and str(row[0]).strip()]
         return {"purposes": purposes[:50] if purposes else []}
@@ -680,7 +692,7 @@ async def get_essa_customer_filters():
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        query = f"SELECT DISTINCT 고객명 FROM {TABLE_ESSA} WHERE 고객명 IS NOT NULL ORDER BY 고객명 LIMIT 100"
+        query = f'SELECT DISTINCT "고객명" FROM "{TABLE_ESSA}" WHERE "고객명" IS NOT NULL ORDER BY "고객명" LIMIT 100'
         cursor.execute(query)
         customers = [row[0] for row in cursor.fetchall() if row[0]]
         return {"customers": customers}
@@ -699,32 +711,28 @@ async def get_essa_calendar(
     conn = get_db_connection()
     try:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
-        
+
         where_clauses = [
-            "EXTRACT(YEAR FROM 날짜) = %s",
-            "EXTRACT(MONTH FROM 날짜) = %s"
+            'EXTRACT(YEAR FROM "날짜") = %s',
+            'EXTRACT(MONTH FROM "날짜") = %s'
         ]
         params = [year, month]
-        
+
         if seller:
-            where_clauses.append("판매자 = %s")
+            where_clauses.append('"판매자" = %s')
             params.append(seller)
-        
+
         where_sql = " AND ".join(where_clauses)
-        
+
         query = f"""
-            SELECT 
-                날짜,
-                SUM(금액) as daily_total,
-                COUNT(*) as count
-            FROM {TABLE_ESSA}
+            SELECT "날짜", SUM("금액") as daily_total, COUNT(*) as count
+            FROM "{TABLE_ESSA}"
             WHERE {where_sql}
-            GROUP BY 날짜
-            ORDER BY 날짜
+            GROUP BY "날짜"
+            ORDER BY "날짜"
         """
         cursor.execute(query, params)
         results = cursor.fetchall()
-        
         return {"data": results if results else []}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
