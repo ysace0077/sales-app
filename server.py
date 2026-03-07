@@ -38,11 +38,11 @@ ALLOWED_TABLES = {"data_ace", "data_essa"}
 # ──────────────────────────────────────────────
 # 실제 DB 컬럼명 매핑
 #   판매일 → TEXT  (::DATE 캐스팅 필요)
-#   합계   → data_ace: numeric / data_essa: TEXT  (::NUMERIC 캐스팅 필요)
+#   할인가 → data_ace/data_essa: TEXT  (::NUMERIC 캐스팅 필요)
 # ──────────────────────────────────────────────
 COL = {
     "날짜":  "판매일",
-    "금액":  "합계",
+    "금액":  "할인가",  # 판매 금액은 할인가 컬럼 사용
     "품목":  "상품명",
     "단가":  "할인가",
     "수량":  "수량",
@@ -51,17 +51,33 @@ COL = {
     "비고":  "구매용도",
 }
 
-def c(alias: str) -> str:
+# data_essa 테이블 전용 컬럼 매핑
+COL_ESSA = {
+    "날짜":  "판매일",
+    "금액":  "할인가",  # 판매 금액은 할인가 컬럼 사용
+    "품목":  "상품명",
+    "단가":  "할인가",
+    "수량":  "수량",
+    "판매자": "판매자",
+    "고객명": "고객명",
+    "비고":  "구매용도",
+}
+
+def c(alias: str, table: str = "data_ace") -> str:
     """컬럼명 (큰따옴표)"""
-    return f'"{COL[alias]}"'
+    col_map = COL_ESSA if table.lower() == "data_essa" else COL
+    return f'"{col_map[alias]}"'
 
-def cd(alias: str) -> str:
+def cd(alias: str, table: str = "data_ace") -> str:
     """날짜 컬럼: TEXT → DATE"""
-    return f'"{COL[alias]}"::DATE'
+    col_map = COL_ESSA if table.lower() == "data_essa" else COL
+    return f'"{col_map[alias]}"::DATE'
 
-def cn(alias: str) -> str:
+def cn(alias: str, table: str = "data_ace") -> str:
     """숫자 컬럼: TEXT일 수 있으므로 → NUMERIC (두 테이블 모두 안전)"""
-    return f'"{COL[alias]}"::NUMERIC'
+    col_map = COL_ESSA if table.lower() == "data_essa" else COL
+    # NULLIF로 빈 문자열을 NULL로 변환 후 NUMERIC 캐스팅, NULL이면 0 반환
+    return f'COALESCE(NULLIF(TRIM("{col_map[alias]}"), \'\')::NUMERIC, 0)'
 
 def safe_table(name: str) -> str:
     normalized = name.lower()
@@ -300,12 +316,12 @@ async def get_sales_summary(start_date: str = Query(...), end_date: str = Query(
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         query = f"""
             SELECT COUNT(*) as total_count,
-                   COALESCE(SUM({cn("금액")}), 0) as total_amount,
-                   COALESCE(AVG({cn("금액")}), 0) as avg_amount,
-                   COUNT(DISTINCT {c("고객명")}) as unique_customers,
-                   COUNT(DISTINCT {c("판매자")}) as active_sellers
+                   COALESCE(SUM({cn("금액", table)}), 0) as total_amount,
+                   COALESCE(AVG({cn("금액", table)}), 0) as avg_amount,
+                   COUNT(DISTINCT {c("고객명", table)}) as unique_customers,
+                   COUNT(DISTINCT {c("판매자", table)}) as active_sellers
             FROM {tbl}
-            WHERE {cd("날짜")} BETWEEN %s::DATE AND %s::DATE
+            WHERE {cd("날짜", table)} BETWEEN %s::DATE AND %s::DATE
         """
         cursor.execute(query, (start_date, end_date))
         result = cursor.fetchone()
