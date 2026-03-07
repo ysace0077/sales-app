@@ -19,13 +19,69 @@
         </header>
 
         <nav class="tabs">
-            <button class="tab-btn active" data-tab="report">매출 리포트</button>
+            <button class="tab-btn active" data-tab="list">목록 조회</button>
+            <button class="tab-btn" data-tab="report">매출 리포트</button>
             <button class="tab-btn" data-tab="calendar">매출 캘린더</button>
             <button class="tab-btn" data-tab="customer">고객 조회</button>
         </nav>
 
+        <!-- 목록 조회 탭 -->
+        <div id="list-tab" class="tab-content active">
+            <div class="controls">
+                <div class="search-filters">
+                    <input type="text" id="listSearch" placeholder="고객명 또는 품목 검색...">
+                    <select id="listSeller">
+                        <option value="">전체 판매자</option>
+                    </select>
+                    <select id="listYear">
+                        <option value="">전체 연도</option>
+                    </select>
+                    <select id="listMonth">
+                        <option value="">전체 월</option>
+                        <option value="1">1월</option>
+                        <option value="2">2월</option>
+                        <option value="3">3월</option>
+                        <option value="4">4월</option>
+                        <option value="5">5월</option>
+                        <option value="6">6월</option>
+                        <option value="7">7월</option>
+                        <option value="8">8월</option>
+                        <option value="9">9월</option>
+                        <option value="10">10월</option>
+                        <option value="11">11월</option>
+                        <option value="12">12월</option>
+                    </select>
+                    <button id="listSearchBtn" class="btn-primary">조회</button>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table id="listTable">
+                    <thead>
+                        <tr>
+                            <th>날짜</th>
+                            <th>판매자</th>
+                            <th>고객명</th>
+                            <th>품목</th>
+                            <th>수량</th>
+                            <th>단가</th>
+                            <th>금액</th>
+                            <th>비고</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <div class="pagination">
+                <button id="prevPage" class="btn-secondary">이전</button>
+                <span id="pageInfo">1 / 1</span>
+                <button id="nextPage" class="btn-secondary">다음</button>
+            </div>
+        </div>
+
         <!-- 매출 리포트 탭 -->
-        <div id="report-tab" class="tab-content active">
+        <div id="report-tab" class="tab-content">
             <div class="controls">
                 <div class="date-range">
                     <label>기간 선택:</label>

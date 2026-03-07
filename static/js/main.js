@@ -1,14 +1,15 @@
 /**
  * 메인 JavaScript - 탭 전환 및 초기화
  */
+import { initListModule, reloadListData } from './list-module.js';
 import { initReportModule } from './report-module.js';
 import { initCalendarModule } from './calendar-module.js';
 import { initCustomerModule } from './customer-module.js';
 
 // 전역 상태
 window.appState = {
-    currentTable: 'data_ACE',
-    currentTab: 'report'
+    currentTable: 'data_ace',
+    currentTab: 'list'
 };
 
 // 탭 전환
@@ -34,6 +35,11 @@ function switchTab(tabName) {
 function handleTableChange(e) {
     window.appState.currentTable = e.target.value;
     console.log('테이블 변경:', window.appState.currentTable);
+    
+    // 현재 탭에 따라 데이터 재로드
+    if (window.appState.currentTab === 'list') {
+        reloadListData();
+    }
 }
 
 // 날짜 포맷 유틸리티
@@ -74,6 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('tableSelect').addEventListener('change', handleTableChange);
     
     // 각 모듈 초기화
+    initListModule();
     initReportModule();
     initCalendarModule();
     initCustomerModule();

@@ -142,6 +142,40 @@ async def read_root():
     return FileResponse("static/index.html")
 
 
+@app.get("/test/db")
+async def test_db():
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(f'SELECT COUNT(*) FROM "{TABLE_ACE}"')
+        count = cursor.fetchone()[0]
+        cursor.close()
+        conn.close()
+        return {"status": "ok", "ace_count": count}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.get("/test/columns")
+async def test_columns():
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        result = {}
+        for tbl in ["data_ace", "data_essa"]:
+            cursor.execute("""
+                SELECT column_name, data_type FROM information_schema.columns
+                WHERE table_schema='public' AND table_name=%s
+                ORDER BY ordinal_position
+            """, (tbl,))
+            result[tbl] = [{"name": r[0], "type": r[1]} for r in cursor.fetchall()]
+        cursor.close()
+        conn.close()
+        return result
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
 # ── ACE LIST ──────────────────────────────────
 @app.get("/api/ACE/list")
 async def get_ace_list(
