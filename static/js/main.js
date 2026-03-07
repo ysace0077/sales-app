@@ -1,5 +1,5 @@
 /**
- * 메인 JavaScript - 탭 전환 및 초기화
+ * 메인 JavaScript - 사이드바 네비게이션 및 초기화
  */
 import { initListModule, reloadListData } from './list-module.js';
 import { initReportModule } from './report-module.js';
@@ -12,34 +12,63 @@ window.appState = {
     currentTab: 'list'
 };
 
-// 탭 전환
-function switchTab(tabName) {
-    // 모든 탭 버튼 비활성화
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.remove('active');
-    });
+// 스토어 전환 (ACE/ESSA)
+function switchStore(store) {
+    window.appState.currentTable = store === 'ACE' ? 'data_ace' : 'data_essa';
     
+    const isAce = store === 'ACE';
+    document.getElementById('header-title').textContent = store + ' 매장';
+    document.getElementById('header-title').style.color = isAce ? 'var(--ace)' : 'var(--essa)';
+    
+    // 버튼 스타일
+    document.getElementById('btn-ace').className = 'btn btn-sm ' + (isAce ? 'btn-primary' : 'btn-ghost');
+    document.getElementById('btn-essa').className = 'btn btn-sm ' + (!isAce ? 'btn-essa' : 'btn-ghost');
+    
+    // 사이드바 active 색상
+    document.querySelectorAll('.nav-item').forEach(el => {
+        el.classList.remove('ace', 'essa');
+    });
+    const activeNav = document.querySelector('.nav-item.active');
+    if (activeNav) {
+        activeNav.classList.add(isAce ? 'ace' : 'essa');
+    }
+    
+    // 현재 탭 데이터 재로드
+    if (window.appState.currentTab === 'list') {
+        reloadListData();
+    }
+}
+
+// 페이지 전환
+function showPage(page) {
     // 모든 탭 컨텐츠 숨기기
     document.querySelectorAll('.tab-content').forEach(content => {
         content.classList.remove('active');
     });
     
     // 선택된 탭 활성화
-    document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
-    document.getElementById(`${tabName}-tab`).classList.add('active');
-    
-    window.appState.currentTab = tabName;
-}
-
-// 테이블 선택 변경
-function handleTableChange(e) {
-    window.appState.currentTable = e.target.value;
-    console.log('테이블 변경:', window.appState.currentTable);
-    
-    // 현재 탭에 따라 데이터 재로드
-    if (window.appState.currentTab === 'list') {
-        reloadListData();
+    const tabEl = document.getElementById(`${page}-tab`);
+    if (tabEl) {
+        tabEl.classList.add('active');
     }
+    
+    // 사이드바 active 상태
+    document.querySelectorAll('.nav-item').forEach(el => {
+        el.classList.remove('active', 'ace', 'essa');
+    });
+    const navEl = document.getElementById(`nav-${page}`);
+    if (navEl) {
+        navEl.classList.add('active');
+        navEl.classList.add(window.appState.currentTable === 'data_ace' ? 'ace' : 'essa');
+    }
+    
+    window.appState.currentTab = page;
+    
+    // 페이지별 초기화
+    if (page === 'calendar') initCalendarModule().catch(e => console.error('캘린더 오류:', e));
+    if (page === 'report') initReportModule().catch(e => console.error('리포트 오류:', e));
+    if (page === 'customer') initCustomerModule().catch(e => console.error('고객조회 오류:', e));
+    if (page === 'list') reloadListData();
 }
 
 // 날짜 포맷 유틸리티
@@ -68,16 +97,15 @@ window.formatCurrency = function(amount) {
 document.addEventListener('DOMContentLoaded', () => {
     console.log('애플리케이션 초기화 시작');
     
-    // 탭 버튼 이벤트
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const tabName = e.target.dataset.tab;
-            switchTab(tabName);
-        });
-    });
+    // 스토어 전환 버튼
+    document.getElementById('btn-ace').addEventListener('click', () => switchStore('ACE'));
+    document.getElementById('btn-essa').addEventListener('click', () => switchStore('ESSA'));
     
-    // 테이블 선택 이벤트
-    document.getElementById('tableSelect').addEventListener('change', handleTableChange);
+    // 사이드바 네비게이션
+    document.getElementById('nav-list').addEventListener('click', () => showPage('list'));
+    document.getElementById('nav-report').addEventListener('click', () => showPage('report'));
+    document.getElementById('nav-calendar').addEventListener('click', () => showPage('calendar'));
+    document.getElementById('nav-customer').addEventListener('click', () => showPage('customer'));
     
     // 각 모듈 초기화
     initListModule();
