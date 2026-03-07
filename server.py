@@ -19,7 +19,28 @@ try:
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
+    import matplotlib.font_manager as fm
+    
+    # 한글 폰트 설정 (Linux 환경)
     plt.rcParams['axes.unicode_minus'] = False
+    
+    # 사용 가능한 폰트 찾기
+    available_fonts = [f.name for f in fm.fontManager.ttflist]
+    
+    # 한글 지원 폰트 우선순위
+    korean_fonts = ['NanumGothic', 'NanumBarunGothic', 'Malgun Gothic', 'DejaVu Sans']
+    
+    for font in korean_fonts:
+        if font in available_fonts:
+            plt.rcParams['font.family'] = font
+            logger.info(f"Using font: {font}")
+            break
+    else:
+        # 폰트를 찾지 못한 경우 경고 억제
+        import warnings
+        warnings.filterwarnings('ignore', category=UserWarning, module='matplotlib')
+        logger.warning("No Korean font found, using default font")
+        
 except Exception as e:
     logger.error(f"Matplotlib setup warning: {e}")
 
@@ -119,40 +140,6 @@ async def startup_event():
 @app.get("/")
 async def read_root():
     return FileResponse("static/index.html")
-
-
-@app.get("/test/db")
-async def test_db():
-    try:
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        cursor.execute(f'SELECT COUNT(*) FROM "{TABLE_ACE}"')
-        count = cursor.fetchone()[0]
-        cursor.close()
-        conn.close()
-        return {"status": "ok", "ace_count": count}
-    except Exception as e:
-        return {"status": "error", "message": str(e)}
-
-
-@app.get("/test/columns")
-async def test_columns():
-    try:
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        result = {}
-        for tbl in ["data_ace", "data_essa"]:
-            cursor.execute("""
-                SELECT column_name, data_type FROM information_schema.columns
-                WHERE table_schema='public' AND table_name=%s
-                ORDER BY ordinal_position
-            """, (tbl,))
-            result[tbl] = [{"name": r[0], "type": r[1]} for r in cursor.fetchall()]
-        cursor.close()
-        conn.close()
-        return result
-    except Exception as e:
-        return {"status": "error", "message": str(e)}
 
 
 # ── ACE LIST ──────────────────────────────────
