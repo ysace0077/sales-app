@@ -1,0 +1,2013 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>판매 데이터 관리 시스템</title>
+<style>
+  :root {
+    --bg: #0d1117; --bg2: #131823; --bg3: #1a1f2e;
+    --border: #1e2535; --border2: #2e3650;
+    --text: #e8eaf0; --muted: #7a85a3; --dim: #4a5068;
+    --ace: #4f8ef7; --essa: #f7934f;
+    --green: #34d47a; --red: #f74f4f; --orange: #f7c34f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 13px; }
+
+  /* 레이아웃 */
+  .header { background: #0a0f1a; border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .header-title { font-size: 18px; font-weight: 900; letter-spacing: -0.5px; }
+  .header-sub { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; }
+  .main { display: flex; height: calc(100vh - 55px); }
+  .sidebar { width: 220px; background: var(--bg2); border-right: 1px solid var(--border); padding: 16px 12px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; }
+  .content { flex: 1; overflow-y: auto; padding: 20px; }
+
+  /* 버튼 */
+  .btn { padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; border: none; transition: all 0.15s; }
+  .btn-primary { background: var(--ace); color: #fff; }
+  .btn-primary:hover { background: #3a7ae0; }
+  .btn-essa { background: var(--essa); color: #fff; }
+  .btn-essa:hover { background: #e07840; }
+  .btn-green { background: var(--green); color: #0a1a0f; }
+  .btn-green:hover { background: #28c46e; }
+  .btn-ghost { background: var(--bg3); color: var(--text); border: 1px solid var(--border2); }
+  .btn-ghost:hover { border-color: var(--ace); color: var(--ace); }
+  .btn-red { background: transparent; color: var(--red); border: 1px solid var(--red); }
+  .btn-red:hover { background: var(--red); color: #fff; }
+  .btn-sm { padding: 4px 10px; font-size: 11px; }
+  .btn-full { width: 100%; }
+
+  /* 사이드바 메뉴 */
+  .nav-section { font-size: 10px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: 1.5px; padding: 12px 8px 4px; }
+  .nav-item { padding: 8px 12px; border-radius: 8px; cursor: pointer; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 8px; transition: all 0.15s; }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { color: var(--text); }
+  .nav-item.active.ace { background: #0d2144; color: var(--ace); }
+  .nav-item.active.essa { background: #2a1a0d; color: var(--essa); }
+  .nav-badge { margin-left: auto; font-size: 10px; background: var(--bg); padding: 2px 6px; border-radius: 10px; }
+
+  /* 카드 */
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .card-title { font-size: 14px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .step-dot { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; flex-shrink: 0; }
+
+  /* 폼 */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .form-grid.cols3 { grid-template-columns: 1fr 1fr 1fr; }
+  .span2 { grid-column: span 2; }
+  .form-label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px; display: block; }
+  .form-input { width: 100%; background: var(--bg3); border: 1px solid var(--border2); border-radius: 8px; padding: 8px 10px; color: var(--text); font-size: 12px; outline: none; transition: border-color 0.15s; font-family: inherit; }
+  .form-input:focus { border-color: var(--ace); }
+  .form-input.essa:focus { border-color: var(--essa); }
+  select.form-input { cursor: pointer; }
+
+  /* 자동계산 배지 */
+  .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+  .calc-badge { border-radius: 10px; padding: 8px 12px; border: 1px solid; }
+  .calc-badge .cb-label { font-size: 10px; opacity: 0.7; margin-bottom: 2px; }
+  .calc-badge .cb-value { font-size: 16px; font-weight: 900; }
+  .cb-blue { background: #0d2144; border-color: #1a3a6e; color: var(--ace); }
+  .cb-green { background: #0d2a1a; border-color: #1a4a30; color: var(--green); }
+  .cb-orange { background: #2a1a0d; border-color: #4a2e1a; color: var(--orange); }
+  .cb-red { background: #2a0d0d; border-color: #4a1a1a; color: var(--red); }
+
+  /* 스텝 */
+  .steps { display: flex; gap: 6px; margin-bottom: 16px; }
+  .step-btn { flex: 1; padding: 8px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; border: 1px solid var(--border2); background: var(--bg3); color: var(--dim); transition: all 0.15s; }
+  .step-btn:hover { color: var(--text); border-color: var(--border2); }
+  .step-btn.active-ace { background: var(--ace); border-color: var(--ace); color: #fff; box-shadow: 0 4px 12px #4f8ef733; }
+  .step-btn.active-essa { background: var(--essa); border-color: var(--essa); color: #fff; box-shadow: 0 4px 12px #f7934f33; }
+
+  /* 테이블 */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 900px; }
+  th { background: #0a0f1a; padding: 8px 10px; text-align: left; font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12px; white-space: nowrap; }
+  tr:hover td { background: var(--bg3); }
+  .no-col { color: var(--dim); font-size: 10px; }
+  .num-col { text-align: right; font-variant-numeric: tabular-nums; }
+  .green-col { color: var(--green); font-weight: 700; }
+  .ace-col { color: var(--ace); font-weight: 700; }
+  .essa-col { color: var(--essa); font-weight: 700; }
+  .orange-col { color: var(--orange); }
+
+  /* 검색/필터 바 */
+  .filter-bar { display: flex; gap: 8px; margin-bottom: 16px; align-items: center; flex-wrap: wrap; }
+  .filter-bar .form-input { width: auto; }
+  .search-input { flex: 1; min-width: 180px; }
+
+  /* 통계 카드 */
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .stat-label { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+  .stat-value { font-size: 18px; font-weight: 900; }
+
+  /* 페이지네이션 */
+  .pagination { display: flex; gap: 4px; justify-content: center; margin-top: 16px; }
+  .page-btn { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--border2); background: var(--bg3); color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .page-btn.active { background: var(--ace); border-color: var(--ace); color: #fff; }
+  .page-btn:hover:not(.active) { color: var(--text); }
+
+  /* 모달 */
+  .modal-bg { display: none; position: fixed; inset: 0; background: #00000088; z-index: 200; justify-content: center; align-items: center; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; width: 90%; max-width: 700px; max-height: 85vh; overflow-y: auto; padding: 24px; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .modal-title { font-size: 16px; font-weight: 900; }
+  .close-btn { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+  .close-btn:hover { color: var(--text); }
+
+  /* 요약 */
+  .summary-box { background: #0a1020; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+  .summary-row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 12px; }
+  .summary-row .sk { color: var(--muted); }
+  .summary-row .sv { color: var(--text); font-weight: 600; }
+
+  /* 토스트 */
+  #toast { position: fixed; bottom: 24px; right: 24px; background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 18px; font-weight: 600; transform: translateY(80px); opacity: 0; transition: all 0.3s; z-index: 999; }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { border-color: var(--green); color: var(--green); }
+  #toast.error { border-color: var(--red); color: var(--red); }
+
+  /* 사은품 그리드 */
+  .gift-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .gift-item { display: flex; flex-direction: column; gap: 3px; }
+  .gift-label { font-size: 10px; color: var(--muted); }
+
+  .section-sep { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+  .tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+  .tag-ace { background: #0d2144; color: var(--ace); }
+  .tag-essa { background: #2a1a0d; color: var(--essa); }
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--dim); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .loading { text-align: center; padding: 40px; color: var(--muted); }
+
+  /* ── 고객조회 카드 가로 배열 ── */
+  .cust-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: stretch; }
+  .cust-grid > div { margin-bottom: 0 !important; min-width: 0; }
+  @media (max-width: 480px) { .cust-grid { grid-template-columns: 1fr; } }
+
+  /* ── 고객 카드 팝업 ── */
+  .cp-bg { display: none; position: fixed; inset: 0; background: #000000b3; backdrop-filter: blur(3px); z-index: 300; justify-content: center; align-items: center; padding: 16px; }
+  .cp-bg.open { display: flex; }
+  .cp-panel { background: var(--bg2); border: 1px solid var(--border); border-radius: 18px; width: 100%; max-width: 560px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px #000000aa; }
+  .cp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
+  .cp-name { font-size: 22px; font-weight: 900; line-height: 1.25; color: var(--cp-accent); }
+  .cp-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .cp-body { padding: 16px 20px 22px; overflow-y: auto; }
+  .cp-summary { display: grid; grid-template-columns: 3fr 3fr 2fr; gap: 10px; margin-bottom: 16px; }
+  .cp-mg { font-size: 13px; font-weight: 800; color: var(--green); }
+  .cp-box { background: var(--bg3); border-radius: 12px; padding: 12px 14px; }
+  .cp-box-label { font-size: 12px; color: var(--dim); }
+  .cp-box-value { font-size: 22px; font-weight: 900; margin-top: 2px; line-height: 1.2; }
+  .cp-info { display: grid; grid-template-columns: 64px 1fr; gap: 9px 12px; font-size: 14px; margin: 0 0 6px; padding: 0 2px 14px; border-bottom: 1px solid var(--border); }
+  .cp-info dt { color: var(--muted); }
+  .cp-info dd { margin: 0; font-weight: 600; color: var(--text); word-break: keep-all; }
+  .cp-info a { color: inherit; text-decoration: none; }
+  .cp-item { background: var(--bg3); border-left: 4px solid var(--cp-accent); border-radius: 10px; padding: 14px; margin-top: 12px; }
+  .cp-item-title { font-size: 15px; font-weight: 800; line-height: 1.45; word-break: keep-all; }
+  .cp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .cp-chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--border); color: var(--muted); }
+  .cp-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 12px; }
+  .cp-price-main { font-size: 21px; font-weight: 900; color: var(--cp-accent); }
+  .cp-price-old { font-size: 13px; color: var(--dim); text-decoration: line-through; }
+  .cp-dc { font-size: 12px; font-weight: 800; color: var(--orange); background: #f9731622; padding: 2px 9px; border-radius: 999px; }
+  .cp-pay { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 13px; }
+  .cp-pay span:nth-child(odd) { color: var(--muted); }
+  .cp-pay span:nth-child(even) { text-align: right; font-weight: 700; color: var(--text); }
+  @media (max-width: 480px) {
+    .cp-bg { padding: 0; align-items: flex-end; }
+    .cp-panel { max-width: 100%; max-height: 92vh; border-radius: 18px 18px 0 0; }
+    .cp-name { font-size: 20px; }
+    .cp-box { padding: 10px 10px; }
+    .cp-box-value { font-size: 17px; }
+  }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+<script src="supabase-api.js"></script>
+</head>
+<body>
+
+<!-- 헤더 -->
+<div class="header">
+  <div>
+    <div class="header-sub">Sales Management System</div>
+    <div class="header-title" id="header-title" style="color: var(--ace)">ACE 매장</div>
+  </div>
+  <div style="display:flex; gap:8px;">
+    <button class="btn btn-ghost btn-sm" onclick="switchStore('ACE')" id="btn-ace">ACE</button>
+    <button class="btn btn-ghost btn-sm" onclick="switchStore('ESSA')" id="btn-essa">ESSA</button>
+  </div>
+</div>
+
+<div class="main">
+  <!-- 사이드바 -->
+  <div class="sidebar">
+    <div class="nav-section">메뉴</div>
+    <div class="nav-item active ace" id="nav-list" onclick="showPage('list')">
+      <span>📋</span> 목록 조회
+      <span class="nav-badge" id="nav-badge">0</span>
+    </div>
+    <div class="nav-item" id="nav-input" onclick="showPage('input')">
+      <span>➕</span> 신규 입력
+    </div>
+    <div class="nav-section" style="margin-top:8px">분석</div>
+    <div class="nav-item" id="nav-calendar" onclick="showPage('calendar')">
+      <span>📅</span> 매출 캘린더
+    </div>
+    <div class="nav-item" id="nav-report" onclick="showPage('report')">
+      <span>📈</span> 매출 리포트
+    </div>
+    <div class="nav-item" id="nav-customer" onclick="showPage('customer')">
+      <span>👥</span> 고객 조회
+    </div>
+    <div style="margin-top:auto; padding-top:16px; border-top:1px solid var(--border);">
+      <button class="btn btn-ghost btn-full btn-sm" onclick="exportExcel()" style="margin-bottom:6px;">
+        📥 엑셀 내보내기
+      </button>
+    </div>
+  </div>
+
+  <!-- 컨텐츠 -->
+  <div class="content">
+    <!-- 목록 페이지 -->
+    <div id="page-list">
+      <div class="stat-grid" id="stat-grid">
+        <div class="stat-card"><div class="stat-label">총 건수</div><div class="stat-value" id="stat-cnt">-</div></div>
+        <div class="stat-card"><div class="stat-label">총 매출</div><div class="stat-value ace-col" id="stat-sale">-</div></div>
+        <div class="stat-card"><div class="stat-label">총 M/G</div><div class="stat-value green-col" id="stat-mg">-</div></div>
+        <div class="stat-card"><div class="stat-label">평균 M/G율</div><div class="stat-value orange-col" id="stat-mgrate">-</div></div>
+      </div>
+
+      <div class="card">
+        <div class="filter-bar">
+          <input class="form-input search-input" id="search-input" placeholder="🔍  고객명, 상품명, 판매자 검색..." oninput="debounceLoad()">
+          <select class="form-input" id="filter-seller" style="width:110px" onchange="loadList()">
+            <option value="">전체 판매자</option>
+          </select>
+          <select class="form-input" id="filter-year" style="width:80px" onchange="loadList()">
+            <option value="">전체 년도</option>
+            <option value="2023">2023</option>
+            <option value="2024">2024</option>
+            <option value="2025">2025</option>
+            <option value="2026">2026</option>
+          </select>
+          <select class="form-input" id="filter-month" style="width:80px" onchange="loadList()">
+            <option value="">전체 월</option>
+            <option value="1">1월</option><option value="2">2월</option><option value="3">3월</option>
+            <option value="4">4월</option><option value="5">5월</option><option value="6">6월</option>
+            <option value="7">7월</option><option value="8">8월</option><option value="9">9월</option>
+            <option value="10">10월</option><option value="11">11월</option><option value="12">12월</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="resetFilters()">초기화</button>
+        </div>
+
+        <div class="table-wrap">
+          <table id="data-table">
+            <thead id="table-head"></thead>
+            <tbody id="table-body">
+              <tr><td colspan="20" class="loading">로딩 중...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination" id="pagination"></div>
+      </div>
+    </div>
+
+    <!-- 입력 페이지 -->
+    <div id="page-input" style="display:none; max-width:700px;">
+      <div id="form-ace" style="display:none;"></div>
+      <div id="form-essa" style="display:none;"></div>
+    </div>
+
+    <!-- 캘린더 페이지 -->
+    <div id="page-calendar" style="display:none;width:100%"></div>
+    <!-- 리포트 페이지 -->
+    <div id="page-report" style="display:none;width:100%"></div>
+    <!-- 고객 조회 페이지 -->
+    <div id="page-customer" style="display:none;width:100%"></div>
+  </div>
+</div>
+
+<!-- 수정 모달 -->
+<div class="modal-bg" id="edit-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="edit-modal-title">데이터 수정</div>
+      <button class="close-btn" onclick="closeModal()">✕</button>
+    </div>
+    <div id="edit-modal-body"></div>
+    <div style="display:flex; gap:8px; margin-top:16px; justify-content:flex-end;">
+      <button class="btn btn-red btn-sm" onclick="deleteRecord()">삭제</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal()">취소</button>
+      <button class="btn btn-green btn-sm" onclick="saveEdit()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 고객 카드 팝업 -->
+<div class="cp-bg" id="cust-popup" onclick="if(event.target===this)closeCustomerPopup()">
+  <div class="cp-panel" id="cust-popup-panel">
+    <div class="cp-head">
+      <div>
+        <div class="cp-name" id="cp-name"></div>
+        <div class="cp-sub" id="cp-sub"></div>
+      </div>
+      <button class="close-btn" onclick="closeCustomerPopup()">✕</button>
+    </div>
+    <div class="cp-body" id="cp-body"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── 상태 ─────────────────────────────────────────────────────────────────────
+let currentStore = 'ACE';
+let currentPage = 1;
+let totalRecords = 0;
+let editingNo = null;
+let debounceTimer = null;
+
+const SELLERS = ["전광훈","이호만","이창훈","박정은","김승진","임재상","김경선","강민주","오희정"];
+const ACE_PRODUCTS = ["M","#51","#86","#87","#90","#96","#97","ALBERO-3","ALBERO-W","ANELLO-W","ARCO","ARCO 사이드(서랍)","ARCO 사이드(선반)","ARNO-2","BACIO","BARONT","BMA1034","BMA1086","BMA1119","BMA1138","BMA1139","BMA1139-N","BMA1147","BMA1150","BMA1157","BMA1158","BMA1164","1150 사이드가드","1150 사이드보드","1164 사이드판넬","사이드판넬1147","기타"];
+const ACE_GRADES = ["HT-A","HT-3","HT-5","HT-7","CA","CA2","DT-3","DT-5","AB-3","AT","DURO","DX","EURO","HR-P","NEO","PB","POP","60s","70s","70h","90s","90h"];
+const GRADE_MAP = {
+  "CA2":"기본형", "AT":"기본형", "CA":"기본형",
+  "HT-A":"고급형", "DT-3":"고급형", "HT-3":"고급형", "HT-5":"고급형",
+  "HT-7":"최고급형", "AB-3":"최고급형",
+  "70s":"로얄", "70h":"로얄", "90s":"로얄", "90h":"로얄", "60s":"로얄",
+  "HR-P":"헤리츠", "HR-PP":"헤리츠", "HR-D":"헤리츠", "HR-DP":"헤리츠", "HR-B":"헤리츠",
+  "PB":"킹코일", "DX":"킹코일", "NEO":"킹코일", "EURO":"킹코일", "POP":"킹코일",
+  "CT":"킹코일", "RC(K)":"킹코일", "DURO":"킹코일", "SILKY":"킹코일"
+};
+const ACE_SIZES = ["SS","LQ","K1","K3","LK","DD","DS"];
+const ESSA_PRODUCTS = ["워너비","다보스","데니아","레페토","로아","버논","스티크","아반티","아스란","우디","우디_패드","윌든","카리브","태리슬림","티모시","포르토","포지타노","핌리코"];
+const ESSA_SIZES = ["1인","3인","3.5인","4인","컴팩트4인"];
+const ESSA_MATERIALS = ["카시미라","론도","리브","소가죽","통가죽","크라비츠"];
+const PURPOSES = ["신규","혼수","이사","교체","자녀"];
+const DELIVERY = ["직배송","본사출","매장출"];
+const REGIONS = {"전남":["여수시","광양시","순천시","나주시","목포시","기타"],"전북":["전주시","익산시","군산시","기타"],"경남":["창원시","진주시","양산시","밀양시","기타"],"경북":["포항시","구미시","경주시","기타"],"광주":["동구","서구","남구","북구","광산구"],"서울":["강남구","강서구","관악구","광진구","노원구","동대문구","동작구","마포구","서초구","중량구","기타"],"경기":["고양시","부천시","성남시","시흥시","안양시","평택시","화성시","기타"],"부산":["사하구","해운대구","기타"],"인천":["남동구","부평구","기타"],"대구":["달성군","기타"],"대전":["유성구","기타"],"세종":["세종시"],"기타":["기타"]};
+const ACE_GIFTS = ["방수커버","베개속통","차렵이불","통합_차렵","통합_호텔","웨딩사은품","디퓨져","온열패드"];
+
+// ── 유틸 ─────────────────────────────────────────────────────────────────────
+const fmtNum = n => n == null ? '-' : Math.round(Number(n)).toLocaleString('ko-KR');
+const fmtRate = r => r == null ? '-' : (Number(r)*100).toFixed(1)+'%';
+const colorAcc = () => currentStore === 'ACE' ? 'var(--ace)' : 'var(--essa)';
+
+function toast(msg, type='success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `show ${type}`;
+  setTimeout(() => el.className = '', 5000);
+}
+
+function sel(id, opts, val='') {
+  return `<select class="form-input${currentStore==='ESSA'?' essa':''}" id="${id}">
+    ${opts.map(o => `<option value="${o}"${o===val?' selected':''}>${o}</option>`).join('')}
+  </select>`;
+}
+function selWithEmpty(id, opts, val='') {
+  return `<select class="form-input${currentStore==='ESSA'?' essa':''}" id="${id}">
+    <option value="">선택</option>
+    ${opts.map(o => `<option value="${o}"${o===val?' selected':''}>${o}</option>`).join('')}
+  </select>`;
+}
+function inp(id, val='', type='text', ph='') {
+  return `<input class="form-input${currentStore==='ESSA'?' essa':''}" id="${id}" type="${type}" value="${val??''}" placeholder="${ph}">`;
+}
+
+// ── 스토어 전환 ───────────────────────────────────────────────────────────────
+function switchStore(store) {
+  currentStore = store;
+  currentPage = 1;
+  const isAce = store === 'ACE';
+  document.getElementById('header-title').textContent = store + ' 매장';
+  document.getElementById('header-title').style.color = isAce ? 'var(--ace)' : 'var(--essa)';
+
+  document.getElementById('btn-ace').className = 'btn btn-sm ' + (isAce ? 'btn-primary' : 'btn-ghost');
+  document.getElementById('btn-essa').className = 'btn btn-sm ' + (!isAce ? 'btn-essa' : 'btn-ghost');
+
+  // 사이드바 active 색상
+  document.querySelectorAll('.nav-item').forEach(el => { el.classList.remove('ace','essa'); });
+  document.querySelector('.nav-item.active').classList.add(isAce ? 'ace' : 'essa');
+
+  loadList();
+  if (document.getElementById('page-input').style.display !== 'none') renderInputForm();
+  // 스토어 전환 시 분석탭 초기화
+  calInited = false;
+  if (document.getElementById('page-calendar') && document.getElementById('page-calendar').style.display !== 'none') initCalendar();
+  if (document.getElementById('page-report') && document.getElementById('page-report').style.display !== 'none') initReport();
+  if (document.getElementById('page-customer') && document.getElementById('page-customer').style.display !== 'none') initCustomer();
+}
+
+// ── 페이지 전환 ───────────────────────────────────────────────────────────────
+function showPage(page) {
+  document.getElementById('page-list').style.display = page==='list' ? 'block' : 'none';
+  document.getElementById('page-input').style.display = page==='input' ? 'block' : 'none';
+  document.getElementById('page-calendar').style.display = page==='calendar' ? 'block' : 'none';
+  document.getElementById('page-report').style.display = page==='report' ? 'block' : 'none';
+  document.getElementById('page-customer').style.display = page==='customer' ? 'block' : 'none';
+  if (page==='calendar') initCalendar().catch(e => toast('캘린더 오류: '+e.message,'error'));
+  if (page==='report') initReport().catch(e => toast('리포트 오류: '+e.message,'error'));
+  if (page==='customer') initCustomer().catch(e => toast('고객조회 오류: '+e.message,'error'));
+
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.classList.remove('active','ace','essa');
+  });
+  const nav = document.getElementById('nav-'+page);
+  nav.classList.add('active', currentStore==='ACE'?'ace':'essa');
+
+  if (page === 'input') renderInputForm();
+  if (page === 'list') loadList();
+}
+
+// ── 목록 로드 ─────────────────────────────────────────────────────────────────
+async function loadList() {
+  const search = document.getElementById('search-input').value;
+  const seller = document.getElementById('filter-seller').value;
+  const year = document.getElementById('filter-year').value;
+  const month = document.getElementById('filter-month').value;
+
+  const params = new URLSearchParams({ search, seller, year, month, page: currentPage, size: 50 });
+  const res = await fetch(`/api/${currentStore}/list?${params}`);
+  if (!res.ok) { toast('서버 연결 실패', 'error'); return; }
+  const data = await res.json();
+
+  totalRecords = data.total;
+  document.getElementById('nav-badge').textContent = data.total;
+
+  // 통계
+  document.getElementById('stat-cnt').textContent = fmtNum(data.stats?.cnt) + '건';
+  document.getElementById('stat-sale').textContent = '₩' + fmtNum(data.stats?.total_sale);
+  document.getElementById('stat-sale').style.color = currentStore==='ACE' ? 'var(--ace)' : 'var(--essa)';
+  document.getElementById('stat-mg').textContent = '₩' + fmtNum(data.stats?.total_mg);
+
+  const mgRate = data.stats?.total_sale && data.stats?.total_mg
+    ? (data.stats.total_mg / data.stats.total_sale * 100).toFixed(1) + '%'
+    : '-';
+  document.getElementById('stat-mgrate').textContent = mgRate;
+
+  renderTable(data.data);
+  renderPagination(data.total);
+}
+
+function debounceLoad() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(loadList, 300);
+}
+
+function resetFilters() {
+  document.getElementById('search-input').value = '';
+  document.getElementById('filter-seller').value = '';
+  applyDefaultMonthFilter();   // 초기화 = 당월 기준으로 복귀 (전체 보기는 년도/월에서 '전체' 선택)
+  currentPage = 1;
+  loadList();
+}
+
+function renderTable(rows) {
+  const tbody = document.getElementById('table-body');
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="20" class="empty-state"><div class="empty-icon">📭</div>데이터가 없습니다</td></tr>';
+    return;
+  }
+
+  if (currentStore === 'ACE') {
+    document.getElementById('table-head').innerHTML = `<tr>
+      <th>NO</th><th>판매일</th><th>요일</th><th>판매자</th><th>고객명</th>
+      <th>지역</th><th>상품명</th><th>규격</th><th>등급</th><th>수량</th>
+      <th>구매용도</th><th class="num-col">정상가</th><th class="num-col">할인가</th>
+      <th class="num-col">D.C%</th><th class="num-col">출고가</th>
+      <th class="num-col">M/G</th><th class="num-col">M/G율(할인)</th>
+      <th>결제</th><th>배송일</th><th>관리</th>
+    </tr>`;
+    tbody.innerHTML = rows.map(r => `<tr style="cursor:pointer" title="클릭: 고객 카드 보기" onclick="openCustomerPopup('${r.NO}')">
+      <td class="no-col">${r.NO}</td>
+      <td>${(r.판매일||'').slice(0,10)}</td>
+      <td>${r.요일||''}</td>
+      <td><span class="tag tag-ace">${r.판매자||''}</span></td>
+      <td style="font-weight:600">${r.고객명||''}</td>
+      <td style="font-size:11px;color:var(--muted)">${r.지역2||''} ${r.지역3||''}</td>
+      <td>${r.상품명||''}</td>
+      <td>${r.규격||''}</td>
+      <td style="font-size:11px">${r.등급||''}</td>
+      <td class="num-col">${r.수량||1}</td>
+      <td><span style="font-size:11px;color:var(--muted)">${r.구매용도||''}</span></td>
+      <td class="num-col">${fmtNum(r.정상가)}</td>
+      <td class="num-col ace-col">${fmtNum(r.할인가)}</td>
+      <td class="num-col orange-col">${r['D.C%'] ? (Number(r['D.C%'])*100).toFixed(1)+'%' : '-'}</td>
+      <td class="num-col" style="color:var(--muted)">${fmtNum(r.출고가)}</td>
+      <td class="num-col green-col">${fmtNum(r['M/G'])}</td>
+      <td class="num-col orange-col">${r['M/G율\n(할인가)'] ? (Number(r['M/G율\n(할인가)'])*100).toFixed(1)+'%' : '-'}</td>
+      <td style="font-size:11px;color:var(--muted)">${r.카드?'카드':''} ${r.현금?'현금':''} ${r.QR결제?'QR':''}</td>
+      <td style="font-size:11px">${(r.배송일||'').slice(0,10)}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openEdit('${r.NO}')">수정</button></td>
+    </tr>`).join('');
+  } else {
+    document.getElementById('table-head').innerHTML = `<tr>
+      <th>NO</th><th>판매일</th><th>요일</th><th>판매자</th><th>고객명</th>
+      <th>지역</th><th>상품명</th><th>규격</th><th>소재</th><th>색상</th>
+      <th>수량</th><th>구매용도</th><th>연령대</th>
+      <th class="num-col">정상가</th><th class="num-col">할인가</th>
+      <th class="num-col">D.C%</th><th class="num-col">M/G</th>
+      <th>배송일</th><th>관리</th>
+    </tr>`;
+    tbody.innerHTML = rows.map(r => `<tr style="cursor:pointer" title="클릭: 고객 카드 보기" onclick="openCustomerPopup('${r.NO}')">
+      <td class="no-col">${r.NO}</td>
+      <td>${(r.판매일||'').slice(0,10)}</td>
+      <td>${r.요일||''}</td>
+      <td><span class="tag tag-essa">${r.판매자||''}</span></td>
+      <td style="font-weight:600">${r.고객명||''}</td>
+      <td style="font-size:11px;color:var(--muted)">${r.지역2||''} ${r.지역3||''}</td>
+      <td>${r.상품명||''}</td>
+      <td>${r.규격||''}</td>
+      <td>${r.소재||''}</td>
+      <td style="font-size:11px">${r.색상||''}</td>
+      <td class="num-col">${r.수량||1}</td>
+      <td style="font-size:11px;color:var(--muted)">${r.구매용도||''}</td>
+      <td style="font-size:11px;color:var(--muted)">${r.연령대||''}</td>
+      <td class="num-col">${fmtNum(r.정상가)}</td>
+      <td class="num-col essa-col">${fmtNum(r.할인가)}</td>
+      <td class="num-col orange-col">${r['D.C%'] ? (Number(r['D.C%'])*100).toFixed(1)+'%' : '-'}</td>
+      <td class="num-col green-col">${fmtNum(r['M/G'])}</td>
+      <td style="font-size:11px">${(r.배송일||'').slice(0,10)}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openEdit('${r.NO}')">수정</button></td>
+    </tr>`).join('');
+  }
+}
+
+function renderPagination(total) {
+  const pages = Math.ceil(total / 50);
+  if (pages <= 1) { document.getElementById('pagination').innerHTML = ''; return; }
+  let html = '';
+  const start = Math.max(1, currentPage-2), end = Math.min(pages, currentPage+2);
+  if (currentPage > 1) html += `<button class="page-btn" onclick="goPage(${currentPage-1})">‹</button>`;
+  for (let i=start; i<=end; i++) html += `<button class="page-btn${i===currentPage?' active':''}" onclick="goPage(${i})">${i}</button>`;
+  if (currentPage < pages) html += `<button class="page-btn" onclick="goPage(${currentPage+1})">›</button>`;
+  document.getElementById('pagination').innerHTML = html;
+}
+
+function goPage(p) { currentPage = p; loadList(); }
+
+// ── 입력 폼 렌더링 ────────────────────────────────────────────────────────────
+let aceStep = 1, essaStep = 1;
+
+function renderInputForm() {
+  if (currentStore === 'ACE') {
+    document.getElementById('form-ace').style.display = 'block';
+    document.getElementById('form-essa').style.display = 'none';
+    renderACEForm();
+  } else {
+    document.getElementById('form-ace').style.display = 'none';
+    document.getElementById('form-essa').style.display = 'block';
+    renderESSAForm();
+  }
+}
+
+function getDayOfWeek(d) {
+  if (!d) return '';
+  const days = ['일','월','화','수','목','금','토'];
+  return days[new Date(d).getDay()];
+}
+function getWeek(d) {
+  if (!d) return '';
+  const date = new Date(d);
+  const start = new Date(date.getFullYear(), 0, 1);
+  return Math.ceil(((date-start)/86400000 + start.getDay()+1)/7);
+}
+
+// 천단위 포맷 입력 헬퍼
+function getRaw(id) {
+  const el = document.getElementById(id);
+  if (!el) return 0;
+  return Number((el.value || '0').replace(/,/g, '')) || 0;
+}
+function fmtInput(el) {
+  const raw = (el.value || '').replace(/,/g, '').replace(/[^0-9]/g, '');
+  if (raw === '') { el.value = ''; return; }
+  el.value = Number(raw).toLocaleString('ko-KR');
+}
+function setFmtVal(id, num) {
+  const el = document.getElementById(id);
+  if (el) el.value = num ? Math.round(num).toLocaleString('ko-KR') : '';
+}
+function calcJangeum() {
+  const sale = getRaw('ace-할인가');
+  const paid = ['ace-카드','ace-현금','ace-지역상품권','ace-카드형상품권','ace-QR결제']
+    .reduce((t, id) => t + getRaw(id), 0);
+  const jangeum = sale - paid;
+  setFmtVal('ace-잔금', jangeum);
+}
+
+function autoGrade(val) {
+  const gradeEl = document.getElementById('ace-grade');
+  if (gradeEl) {
+    gradeEl.value = GRADE_MAP[val.trim()] || '';
+  }
+}
+
+function updateCalc() {
+  const n  = getRaw('ace-정상가');
+  const s  = getRaw('ace-할인가');
+
+  // 산출식 적용
+  const 출고가  = n ? Math.round(n * 0.714595) : 0;
+  const 공급가  = 출고가 ? Math.round(출고가 / 1.1) : 0;
+  const 배송비raw = 공급가 ? 공급가 * 0.036 * 1.1 : 0;
+  const 배송비  = 공급가 ? Math.min(Math.max(Math.round(배송비raw), 38500), 121000) : 0;
+  const 카드수수료 = s ? Math.round(s * 0.02) : 0;
+
+  // 자동 입력 반영 (천단위)
+  if (n) { setFmtVal('ace-출고가', 출고가); setFmtVal('ace-공급가', 공급가); setFmtVal('ace-배송비', 배송비); }
+  if (s) { setFmtVal('ace-카드수수료', 카드수수료); }
+  calcJangeum();
+
+  // 사은품 합계
+  const gifts = ['방수커버','베개속통','차렵이불','통합_차렵','통합_호텔','웨딩사은품','디퓨져','온열패드'];
+  const 사은품 = gifts.reduce((t,g) => t + getRaw('gift-'+g), 0);
+
+  // MG 산출
+  const mg = (s && 출고가) ? Math.round(s - 출고가 - 배송비 - 카드수수료 - 사은품) : null;
+
+  // DC%
+  const dc = (n && s) ? ((s-n)/n*100).toFixed(1) : null;
+
+  // 배지 업데이트
+  if (document.getElementById('cb-dc')) {
+    document.getElementById('cb-dc').textContent  = dc  ? dc+'%'  : '-';
+    document.getElementById('cb-출고가').textContent = 출고가 ? '₩'+Math.round(출고가).toLocaleString('ko-KR') : '-';
+    document.getElementById('cb-배송비').textContent = 배송비 ? '₩'+Math.round(배송비).toLocaleString('ko-KR') : '-';
+    document.getElementById('cb-카드수수료').textContent = 카드수수료 ? '₩'+Math.round(카드수수료).toLocaleString('ko-KR') : '-';
+    document.getElementById('cb-mg').textContent  = mg != null ? '₩'+Math.round(mg).toLocaleString('ko-KR') : '-';
+    document.getElementById('cb-mgn').textContent = (mg != null && n) ? (mg/n*100).toFixed(2)+'%' : '-';
+    document.getElementById('cb-mgs').textContent = (mg != null && s) ? (mg/s*100).toFixed(2)+'%' : '-';
+  }
+  updateGiftTotal();
+}
+function updateGiftTotal() {
+  const gifts = ['방수커버','베개속통','차렵이불','통합_차렵','통합_호텔','웨딩사은품','디퓨져','온열패드'];
+  let total = 0;
+  gifts.forEach(g => { total += Number(document.getElementById('gift-'+g)?.value||0); });
+  if (document.getElementById('gift-total')) document.getElementById('gift-total').textContent = '₩'+Math.round(total).toLocaleString('ko-KR');
+}
+function updateDateInfo(id) {
+  const v = document.getElementById(id)?.value;
+  const info = document.getElementById(id+'-info');
+  if (info && v) info.textContent = getDayOfWeek(v)+'요일 · '+getWeek(v)+'주차';
+}
+
+function stepsHtml(steps, active, store) {
+  return `<div class="steps">${steps.map((s,i)=>`<button class="step-btn ${active===i+1?'active-'+store.toLowerCase():''}" onclick="${store.toLowerCase()}GoStep(${i+1})">${s}</button>`).join('')}</div>`;
+}
+
+function renderACEForm() {
+  const acc = `style="color:var(--ace)"`;
+  const s = aceStep;
+  let html = stepsHtml(['① 기본정보','② 상품정보','③ 가격/결제','④ 출고/사은품'], s, 'ACE');
+
+  if (s===1) html += `<div class="card">
+    <div class="card-title"><span class="step-dot" style="background:var(--ace);color:#fff">1</span> <span ${acc}>기본 정보</span></div>
+    <div class="form-grid">
+      <div><label class="form-label">판매일</label>${inp('ace-판매일', new Date().toISOString().slice(0,10), 'date')}</div>
+      <div><label class="form-label">요일 / 주차</label><div class="form-input" style="color:var(--ace);font-weight:700;text-align:center" id="ace-판매일-info">${getDayOfWeek(new Date().toISOString().slice(0,10))}요일 · ${getWeek(new Date().toISOString().slice(0,10))}주차</div></div>
+      <div><label class="form-label">판매자</label>${selWithEmpty('ace-판매자', SELLERS)}</div>
+      <div><label class="form-label">구매용도</label>${sel('ace-구매용도', PURPOSES, '신규')}</div>
+      <div><label class="form-label">고객명</label>${inp('ace-고객명','','text','고객명')}</div>
+      <div><label class="form-label">연락처</label>${inp('ace-연락처','','text','010-0000-0000')}</div>
+      <div><label class="form-label">지역 (시/도)</label>
+        <select class="form-input" id="ace-지역1" onchange="updateRegion2('ace')">
+          ${Object.keys(REGIONS).map(r=>`<option value="${r}"${r==='전남'?' selected':''}>${r}</option>`).join('')}
+        </select>
+      </div>
+      <div><label class="form-label">지역 (시/군/구)</label>
+        <select class="form-input" id="ace-지역2">${REGIONS['전남'].map(r=>`<option>${r}</option>`).join('')}</select>
+      </div>
+      <div class="span2"><label class="form-label">상세 지역 (동/읍/면)</label>${inp('ace-지역3','','text','예: 소호동')}</div>
+    </div>
+    <button class="btn btn-primary btn-full" style="margin-top:14px" onclick="aceGoStep(2)">다음 → 상품정보</button>
+  </div>`;
+
+  if (s===2) html += `<div class="card">
+    <div class="card-title"><span class="step-dot" style="background:var(--ace);color:#fff">2</span> <span ${acc}>상품 정보</span></div>
+    <div class="form-grid">
+      <div><label class="form-label">분류</label><select class="form-input" id="ace-분류"><option>침대</option><option>소파</option><option>기타</option></select></div>
+      <div><label class="form-label">분류2</label><select class="form-input" id="ace-분류2"><option>매트리스</option><option>프레임</option><option>사이드보드</option><option>협탁</option><option>세트</option><option>연계품목</option><option>매트하단</option><option>마이크로가드</option><option>의자</option><option>기타</option></select></div>
+      <div><label class="form-label">상품명</label><input class="form-input" id="ace-상품명" type="text" placeholder="상품명 직접 입력" list="ace-상품명-list"><datalist id="ace-상품명-list">${ACE_PRODUCTS.map(p=>`<option value="${p}">`).join('')}</datalist></div>
+      <div><label class="form-label">타입</label>${inp('ace-타입','','text','T, S...')}</div>
+      <div><label class="form-label">규격</label>${selWithEmpty('ace-규격', ACE_SIZES)}</div>
+      <div><label class="form-label">수량</label>${inp('ace-수량','1','number')}</div>
+      <div><label class="form-label">등급</label><input class="form-input" id="ace-등급" type="text" placeholder="등급 직접 입력" list="ace-등급-list" oninput="autoGrade(this.value)"><datalist id="ace-등급-list">${Object.keys(GRADE_MAP).map(g=>`<option value="${g}">`).join('')}</datalist></div>
+      <div><label class="form-label">Grade <span style="font-size:10px;color:var(--green)">(자동입력)</span></label><input class="form-input" id="ace-grade" readonly placeholder="등급 입력 시 자동" style="background:var(--bg);color:var(--green);font-weight:700"></div>
+      <div class="span2"><label class="form-label">색상</label>${inp('ace-색상','','text','색상명')}</div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn btn-ghost btn-full" onclick="aceGoStep(1)">← 이전</button>
+      <button class="btn btn-primary btn-full" onclick="aceGoStep(3)">다음 → 가격/결제</button>
+    </div>
+  </div>`;
+
+  if (s===3) html += `<div class="card">
+    <div class="card-title"><span class="step-dot" style="background:var(--ace);color:#fff">3</span> <span ${acc}>가격 / 결제</span></div>
+    <div class="form-grid">
+      <div><label class="form-label">정상가 (원)</label><input class="form-input" id="ace-정상가" type="text" placeholder="0" oninput="fmtInput(this);updateCalc()"></div>
+      <div><label class="form-label">할인가 (원)</label><input class="form-input" id="ace-할인가" type="text" placeholder="0" oninput="fmtInput(this);updateCalc()"></div>
+    </div>
+    <div style="margin:10px 0 6px;font-size:10px;font-weight:700;color:var(--green);text-transform:uppercase;letter-spacing:1px">▼ 자동 계산 결과</div>
+    <div class="form-grid">
+      <div><label class="form-label">출고가 <span style="color:var(--green);font-size:9px">(정상가×0.714595)</span></label><input class="form-input" id="ace-출고가" type="number" placeholder="자동입력" style="color:var(--green)" readonly></div>
+      <div><label class="form-label">공급가 <span style="color:var(--green);font-size:9px">(출고가÷1.1)</span></label><input class="form-input" id="ace-공급가" type="number" placeholder="자동입력" style="color:var(--green)" readonly></div>
+      <div><label class="form-label">배송비 <span style="color:var(--green);font-size:9px">(공급가×3.6%×1.1)</span></label><input class="form-input" id="ace-배송비" type="number" placeholder="자동입력" style="color:var(--green)" readonly></div>
+      <div><label class="form-label">카드수수료 <span style="color:var(--green);font-size:9px">(할인가×2%)</span></label><input class="form-input" id="ace-카드수수료" type="number" placeholder="자동입력" style="color:var(--green)" readonly></div>
+    </div>
+    <div class="calc-grid" style="margin-top:12px">
+      <div class="calc-badge cb-orange"><div class="cb-label">할인율 D.C%</div><div class="cb-value" id="cb-dc">-</div></div>
+      <div class="calc-badge cb-green"><div class="cb-label">M/G</div><div class="cb-value" id="cb-mg">-</div></div>
+      <div class="calc-badge cb-blue"><div class="cb-label">출고가</div><div class="cb-value" id="cb-출고가">-</div></div>
+      <div class="calc-badge cb-blue"><div class="cb-label">배송비</div><div class="cb-value" id="cb-배송비">-</div></div>
+      <div class="calc-badge cb-blue"><div class="cb-label">카드수수료</div><div class="cb-value" id="cb-카드수수료">-</div></div>
+      <div class="calc-badge cb-blue"><div class="cb-label">M/G율 (정상가)</div><div class="cb-value" id="cb-mgn">-</div></div>
+      <div class="calc-badge cb-blue"><div class="cb-label">M/G율 (할인가)</div><div class="cb-value" id="cb-mgs">-</div></div>
+    </div>
+    <hr class="section-sep">
+    <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">결제 방법</div>
+    <div class="form-grid">
+      <div><label class="form-label">카드</label><input class="form-input" id="ace-카드" type="text" placeholder="0" oninput="fmtInput(this);calcJangeum()"></div>
+      <div><label class="form-label">현금</label><input class="form-input" id="ace-현금" type="text" placeholder="0" oninput="fmtInput(this);calcJangeum()"></div>
+      <div><label class="form-label">지역상품권</label><input class="form-input" id="ace-지역상품권" type="text" placeholder="0" oninput="fmtInput(this);calcJangeum()"></div>
+      <div><label class="form-label">카드형상품권</label><input class="form-input" id="ace-카드형상품권" type="text" placeholder="0" oninput="fmtInput(this);calcJangeum()"></div>
+      <div><label class="form-label">QR결제</label><input class="form-input" id="ace-QR결제" type="text" placeholder="0" oninput="fmtInput(this);calcJangeum()"></div>
+      <div><label class="form-label">잔금 <span style="color:var(--green);font-size:9px">(자동계산)</span></label><input class="form-input" id="ace-잔금" type="text" placeholder="자동입력" style="color:var(--green)" readonly></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn btn-ghost btn-full" onclick="aceGoStep(2)">← 이전</button>
+      <button class="btn btn-primary btn-full" onclick="aceGoStep(4)">다음 → 출고/사은품</button>
+    </div>
+  </div>`;
+
+  if (s===4) html += `<div class="card">
+    <div class="card-title"><span class="step-dot" style="background:var(--ace);color:#fff">4</span> <span ${acc}>출고 / 사은품</span></div>
+    <div class="form-grid">
+      <div><label class="form-label">출고 방법</label>${sel('ace-출고방법', DELIVERY, '직배송')}</div>
+      <div><label class="form-label">배송일</label>${inp('ace-배송일','','date')}</div>
+      <div><label class="form-label">웨딩등록</label>${inp('ace-웨딩등록','','text')}</div>
+      <div><label class="form-label">섬섬페이 <span style="color:var(--green);font-size:9px">(QR/카드형/지역상품권 시 자동)</span></label><input class="form-input" id="ace-섬섬페이" readonly style="color:var(--green);font-weight:700" placeholder="자동입력"></div>
+    </div>
+    <hr class="section-sep">
+    <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">사은품 항목</div>
+    <div class="gift-grid">
+      ${ACE_GIFTS.map(g=>`<div class="gift-item"><label class="gift-label">${g}</label><input class="form-input" id="gift-${g}" type="number" placeholder="0" oninput="updateGiftTotal()"></div>`).join('')}
+    </div>
+    <div style="background:#0d2144;border:1px solid #1a3a6e;border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+      <span style="font-size:12px;color:var(--ace)">사은품 합계</span>
+      <span style="font-size:18px;font-weight:900;color:#fff" id="gift-total">₩0</span>
+    </div>
+    <hr class="section-sep">
+    <div class="summary-box">
+      <div style="font-size:10px;font-weight:700;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">최종 확인</div>
+      <div class="summary-row"><span class="sk">판매일</span><span class="sv" id="sum-date">-</span></div>
+      <div class="summary-row"><span class="sk">판매자</span><span class="sv" id="sum-seller">-</span></div>
+      <div class="summary-row"><span class="sk">고객명</span><span class="sv" id="sum-customer">-</span></div>
+      <div class="summary-row"><span class="sk">상품</span><span class="sv" id="sum-product">-</span></div>
+      <div class="summary-row"><span class="sk">할인가</span><span class="sv ace-col" id="sum-price">-</span></div>
+      <div class="summary-row"><span class="sk">M/G율</span><span class="sv green-col" id="sum-mg">-</span></div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-ghost btn-full" onclick="aceGoStep(3)">← 이전</button>
+      <button class="btn btn-green btn-full" id="btn-save-ace" onclick="confirmSaveACE()">✓ DB에 저장</button>
+    </div>
+    <div id="save-confirm-box" style="display:none;margin-top:12px;background:#0d2a1a;border:1px solid #1a4a30;border-radius:10px;padding:14px;">
+      <div style="font-size:12px;color:var(--green);font-weight:700;margin-bottom:8px">저장하시겠습니까?</div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:10px" id="save-confirm-summary"></div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost btn-full btn-sm" onclick="document.getElementById('save-confirm-box').style.display='none'">취소</button>
+        <button class="btn btn-green btn-full btn-sm" onclick="submitACE()">확인 저장</button>
+      </div>
+    </div>
+  </div>`;
+
+  document.getElementById('form-ace').innerHTML = html;
+
+  // 이벤트
+  const pdInput = document.getElementById('ace-판매일');
+  if (pdInput) pdInput.addEventListener('change', () => updateDateInfo('ace-판매일'));
+
+  // 요약 업데이트 (step4)
+  if (s===4) { updateACESummary(); calcSeomsumPay(); }
+}
+
+function updateACESummary() {
+  const get = id => document.getElementById(id)?.value || '-';
+  if (!document.getElementById('sum-date')) return;
+  document.getElementById('sum-date').textContent = get('ace-판매일');
+  document.getElementById('sum-seller').textContent = get('ace-판매자');
+  document.getElementById('sum-customer').textContent = get('ace-고객명');
+  document.getElementById('sum-product').textContent = `${get('ace-상품명')} ${get('ace-규격')} ${get('ace-등급')}`;
+  const s = getRaw('ace-할인가');
+  const o = getRaw('ace-출고가');
+  document.getElementById('sum-price').textContent = s ? '₩'+Math.round(s).toLocaleString('ko-KR') : '-';
+  // 자동계산식으로 MG 재계산
+  const 출고가_s = s ? Math.round(Number(document.getElementById('ace-출고가')?.value)||0) : 0;
+  const 배송비_s = 출고가_s ? Math.round(Number(document.getElementById('ace-배송비')?.value)||0) : 0;
+  const 카드수수료_s = s ? Math.round(s * 0.02) : 0;
+  const gifts2 = ['방수커버','베개속통','차렵이불','통합_차렵','통합_호텔','웨딩사은품','디퓨져','온열패드'];
+  const 사은품_s = gifts2.reduce((t,g) => t + (Number(document.getElementById('gift-'+g)?.value)||0), 0);
+  const mg = (s && 출고가_s) ? Math.round(s - 출고가_s - 배송비_s - 카드수수료_s - 사은품_s) : null;
+  document.getElementById('sum-mg').textContent = (mg != null && s) ? (mg/s*100).toFixed(2)+'%' : '-';
+}
+
+function updateRegion2(prefix) {
+  const r1 = document.getElementById(prefix+'-지역1')?.value;
+  const sel2 = document.getElementById(prefix+'-지역2');
+  if (sel2 && r1 && REGIONS[r1]) {
+    sel2.innerHTML = REGIONS[r1].map(r=>`<option>${r}</option>`).join('');
+  }
+}
+
+// ACE 폼 데이터 저장된 값들 (스텝 이동 시 유지)
+let aceFormData = {};
+function saveACEFormData() {
+  ['판매일','판매자','구매용도','고객명','연락처','지역1','지역2','지역3',
+   '분류','분류2','상품명','타입','규격','수량','등급','grade','색상',
+   '정상가','할인가','출고가','공급가','배송비','카드수수료',
+   '카드','현금','지역상품권','카드형상품권','QR결제','잔금',
+   '출고방법','배송일','웨딩등록','섬섬페이'].forEach(k => {
+    const el = document.getElementById('ace-'+k);
+    if (el) aceFormData[k] = el.value;
+  });
+  ACE_GIFTS.forEach(g => {
+    const el = document.getElementById('gift-'+g);
+    if (el) aceFormData['gift_'+g] = el.value;
+  });
+}
+function restoreACEFormData() {
+  const fmtFields = new Set(['정상가','할인가','출고가','공급가','배송비','카드수수료','카드','현금','지역상품권','카드형상품권','QR결제','잔금']);
+  Object.entries(aceFormData).forEach(([k,v]) => {
+    const key = k.startsWith('gift_') ? 'gift-'+k.slice(5) : 'ace-'+k;
+    const el = document.getElementById(key);
+    if (!el || v === undefined) return;
+    // 숫자 필드는 천단위로 복원
+    if (fmtFields.has(k) && v !== '') {
+      const raw = Number(String(v).replace(/,/g,''));
+      el.value = raw ? raw.toLocaleString('ko-KR') : '';
+    } else {
+      el.value = v;
+    }
+  });
+  // 등급 복원 시 grade 자동입력
+  if (aceFormData['등급']) autoGrade(aceFormData['등급']);
+  updateCalc();
+  if (document.getElementById('ace-지역1')) updateRegion2('ace');
+}
+function aceGoStep(n) {
+  saveACEFormData();
+  aceStep = n;
+  renderACEForm();
+  restoreACEFormData();
+}
+
+function calcSeomsumPay() {
+  // 섬섬페이: QR결제>0 OR 카드형상품권>0 OR 지역상품권>0 이면 "○", 아니면 ""
+  const qr  = getRaw('ace-QR결제');
+  const card = getRaw('ace-카드형상품권');
+  const local = getRaw('ace-지역상품권');
+  const el = document.getElementById('ace-섬섬페이');
+  if (el) el.value = (qr > 0 || card > 0 || local > 0) ? '○' : '';
+}
+
+function confirmSaveACE() {
+  saveACEFormData();
+  calcSeomsumPay();
+  updateACESummary();
+  // 요약 내용 표시
+  const d = aceFormData;
+  const lines = [
+    `판매일: ${d.판매일||'-'}`,
+    `판매자: ${d.판매자||'-'}  /  고객명: ${d.고객명||'-'}`,
+    `상품명: ${d.상품명||'-'} ${d.규격||''} ${d.등급||''}`,
+    `할인가: ${d.할인가||'-'}  /  M/G율: ${document.getElementById('sum-mg')?.textContent||'-'}`
+  ].join('<br>');
+  const box = document.getElementById('save-confirm-box');
+  const sumEl = document.getElementById('save-confirm-summary');
+  if (box && sumEl) {
+    sumEl.innerHTML = lines;
+    box.style.display = 'block';
+    document.getElementById('btn-save-ace').style.display = 'none';
+  }
+}
+
+async function submitACE() {
+  saveACEFormData();
+  const d = aceFormData;
+  const giftMap = {};
+  ACE_GIFTS.forEach(g => { const v = d['gift_'+g]; if (v) giftMap[g] = Number(v); });
+
+  // aceFormData + DOM 직접 읽기로 모든 값 확보
+  const getD  = k => (d[k]||'');
+  const getN  = k => Number((getD(k)).replace(/,/g,'')) || null;
+  // readonly 필드는 DOM에서 직접 읽기 (aceFormData에 저장 안 될 수 있음)
+  const domN  = id => { const el = document.getElementById(id); return el ? Number((el.value||'').replace(/,/g,''))||null : null; };
+  const domS  = id => { const el = document.getElementById(id); return el ? el.value||null : null; };
+
+  const 정상가v  = getN('정상가')  || domN('ace-정상가');
+  const 할인가v  = getN('할인가')  || domN('ace-할인가');
+  const 출고가v  = getN('출고가')  || domN('ace-출고가');
+  const 공급가v  = getN('공급가')  || domN('ace-공급가');
+  const 배송비v  = getN('배송비')  || domN('ace-배송비');
+  const 카드수수료v = getN('카드수수료') || domN('ace-카드수수료');
+  const 카드v    = getN('카드')    || domN('ace-카드');
+  const 현금v    = getN('현금')    || domN('ace-현금');
+  const 지역상품권v = getN('지역상품권') || domN('ace-지역상품권');
+  const 카드형상품권v = getN('카드형상품권') || domN('ace-카드형상품권');
+  const QR결제v  = getN('QR결제')  || domN('ace-QR결제');
+  const 잔금v    = getN('잔금')    ?? domN('ace-잔금') ?? 0;
+  const 배송일v  = getD('배송일')  || domS('ace-배송일');
+  const 웨딩등록v = getD('웨딩등록') || domS('ace-웨딩등록');
+  const 섬섬페이v = domS('ace-섬섬페이');  // 항상 DOM에서 직접
+
+  // M/G 계산 (사은품 포함)
+  const giftTotal = Object.values(giftMap).reduce((t,v)=>t+v, 0);
+  const mgCalc = (할인가v && 출고가v)
+    ? Math.round(할인가v - 출고가v - (배송비v||0) - (카드수수료v||0) - giftTotal)
+    : null;
+  const dcCalc = (정상가v && 할인가v) ? (할인가v - 정상가v) / 정상가v : null;
+  const mgRateN = (mgCalc != null && 정상가v) ? mgCalc / 정상가v : null;
+  const mgRateS = (mgCalc != null && 할인가v) ? mgCalc / 할인가v : null;
+
+  const body = {
+    판매일: getD('판매일')||new Date().toISOString().slice(0,10),
+    판매자: getD('판매자')||null, 고객명: getD('고객명')||null, 연락처: getD('연락처')||null,
+    지역1: getD('지역1')||null, 지역2: getD('지역2')||null, 지역3: getD('지역3')||null,
+    상품명: getD('상품명')||null, 타입: getD('타입')||null, 규격: getD('규격')||null,
+    등급: getD('등급')||null, grade: getD('grade')||null, 색상: getD('색상')||null,
+    수량: Number(getD('수량'))||1, 분류: getD('분류')||null, 분류2: getD('분류2')||null,
+    구매용도: getD('구매용도')||null, 출고방법: getD('출고방법')||null,
+    정상가: 정상가v, 할인가: 할인가v,
+    출고가: 출고가v, 공급가: 공급가v, 배송비: 배송비v, 카드수수료: 카드수수료v,
+    카드: 카드v, 현금: 현금v, 지역상품권: 지역상품권v, 카드형상품권: 카드형상품권v,
+    QR결제: QR결제v, 잔금: 잔금v,
+    배송일: 배송일v, 웨딩등록: 웨딩등록v, 섬섬페이: 섬섬페이v,
+    ...giftMap
+  };
+
+  let res, data;
+  try {
+    res = await fetch('/api/ACE/create', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    data = await res.json();
+  } catch(e) {
+    toast('❌ 서버 연결 오류: 서버가 실행 중인지 확인하세요', 'error');
+    return;
+  }
+  if (data.ok) {
+    toast(`✅ 저장 완료!  번호: ${data.NO}  /  고객: ${body.고객명||'-'}`, 'success');
+    aceFormData = {};
+    aceStep = 1;
+    showPage('list');
+  } else {
+    const errMsg = data.detail || JSON.stringify(data);
+    toast(`❌ 저장 실패: ${errMsg}`, 'error');
+    // 확인 박스 닫고 저장 버튼 복원
+    const box = document.getElementById('save-confirm-box');
+    const btn = document.getElementById('btn-save-ace');
+    if (box) box.style.display = 'none';
+    if (btn) btn.style.display = 'flex';
+  }
+}
+
+// ── ESSA 폼 ───────────────────────────────────────────────────────────────────
+let essaFormData = {};
+function renderESSAForm() {
+  const acc = `style="color:var(--essa)"`;
+  const s = essaStep;
+  let html = stepsHtml(['① 기본정보','② 상품정보','③ 가격/결제'], s, 'ESSA');
+
+  if (s===1) html += `<div class="card">
+    <div class="card-title"><span class="step-dot" style="background:var(--essa);color:#fff">1</span> <span ${acc}>기본 정보</span></div>
+    <div class="form-grid">
+      <div><label class="form-label">판매일</label>${inp('essa-판매일', new Date().toISOString().slice(0,10), 'date')}</div>
+      <div><label class="form-label">요일 / 주차</label><div class="form-input" style="color:var(--essa);font-weight:700;text-align:center" id="essa-판매일-info">${getDayOfWeek(new Date().toISOString().slice(0,10))}요일 · ${getWeek(new Date().toISOString().slice(0,10))}주차</div></div>
+      <div><label class="form-label">판매자</label>${selWithEmpty('essa-판매자', SELLERS)}</div>
+      <div><label class="form-label">구매용도</label>${sel('essa-구매용도', PURPOSES, '신규')}</div>
+      <div><label class="form-label">고객명</label>${inp('essa-고객명','','text','고객명')}</div>
+      <div><label class="form-label">연락처</label>${inp('essa-연락처','','text','010-0000-0000')}</div>
+      <div><label class="form-label">연령대</label><select class="form-input essa" id="essa-연령대"><option value="">선택</option><option>20대</option><option>30대</option><option>40대</option><option>50대</option><option>60대이상</option></select></div>
+      <div><label class="form-label">지역 (시/도)</label>
+        <select class="form-input essa" id="essa-지역1" onchange="updateRegion2('essa')">
+          ${Object.keys(REGIONS).map(r=>`<option value="${r}"${r==='전남'?' selected':''}>${r}</option>`).join('')}
+        </select>
+      </div>
+      <div><label class="form-label">지역 (시/군/구)</label>
+        <select class="form-input essa" id="essa-지역2">${REGIONS['전남'].map(r=>`<option>${r}</option>`).join('')}</select>
+      </div>
+      <div><label class="form-label">상세 지역</label>${inp('essa-지역3','','text','예: 신기동')}</div>
+    </div>
+    <button class="btn btn-essa btn-full" style="margin-top:14px" onclick="essaGoStep(2)">다음 → 상품정보</button>
+  </div>`;
+
+  if (s===2) html += `<div class="card">
+    <div class="card-title"><span class="step-dot" style="background:var(--essa);color:#fff">2</span> <span ${acc}>상품 정보</span></div>
+    <div class="form-grid">
+      <div><label class="form-label">상품명</label>${selWithEmpty('essa-상품명', ESSA_PRODUCTS)}</div>
+      <div><label class="form-label">규격 (인원)</label>${selWithEmpty('essa-규격', ESSA_SIZES)}</div>
+      <div><label class="form-label">소재</label>${selWithEmpty('essa-소재', ESSA_MATERIALS)}</div>
+      <div><label class="form-label">소재타입</label><select class="form-input essa" id="essa-소재타입"><option value="">선택</option><option value="F">F (패브릭)</option><option value="L">L (가죽)</option></select></div>
+      <div><label class="form-label">색상</label>${inp('essa-색상','','text','색상명')}</div>
+      <div><label class="form-label">수량</label>${inp('essa-수량','1','number')}</div>
+      <div><label class="form-label">스툴 옵션</label><select class="form-input essa" id="essa-스툴옵션"><option value="">없음</option><option>스툴</option><option>허그쿠션</option><option>스툴+허그쿠션</option></select></div>
+      <div><label class="form-label">출고 방법</label>${sel('essa-출고', DELIVERY, '본사출')}</div>
+      <div class="span2"><label class="form-label">배송일 (날짜 또는 텍스트)</label>${inp('essa-배송일','','text','날짜 또는 미정, 9월초 등')}</div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn btn-ghost btn-full" onclick="essaGoStep(1)">← 이전</button>
+      <button class="btn btn-essa btn-full" onclick="essaGoStep(3)">다음 → 가격/결제</button>
+    </div>
+  </div>`;
+
+  if (s===3) html += `<div class="card">
+    <div class="card-title"><span class="step-dot" style="background:var(--essa);color:#fff">3</span> <span ${acc}>가격 / 결제</span></div>
+    <div class="form-grid">
+      <div><label class="form-label">정상가 (원)</label><input class="form-input essa" id="essa-정상가" type="number" placeholder="0" oninput="updateESSACalc()"></div>
+      <div><label class="form-label">할인가 (원)</label><input class="form-input essa" id="essa-할인가" type="number" placeholder="0" oninput="updateESSACalc()"></div>
+    </div>
+    <div class="calc-grid" style="margin-top:10px">
+      <div class="calc-badge cb-orange"><div class="cb-label">할인율 D.C%</div><div class="cb-value" id="essa-cb-dc">-</div></div>
+      <div class="calc-badge cb-green"><div class="cb-label">M/G (직접입력)</div><div class="cb-value" id="essa-cb-mg">-</div></div>
+    </div>
+    <div style="margin-top:10px"><label class="form-label">M/G (직접 입력)</label><input class="form-input essa" id="essa-MG" type="number" placeholder="0" oninput="document.getElementById('essa-cb-mg').textContent='₩'+(Number(this.value)||0).toLocaleString('ko-KR')"></div>
+    <hr class="section-sep">
+    <div class="form-grid">
+      <div><label class="form-label">카드</label><input class="form-input essa" id="essa-카드" type="number" placeholder="0"></div>
+      <div><label class="form-label">현금</label><input class="form-input essa" id="essa-현금" type="number" placeholder="0"></div>
+      <div><label class="form-label">지역상품권</label><input class="form-input essa" id="essa-지역상품권" type="number" placeholder="0"></div>
+      <div><label class="form-label">카드형상품권</label><input class="form-input essa" id="essa-카드형상품권" type="number" placeholder="0"></div>
+      <div><label class="form-label">QR결제</label><input class="form-input essa" id="essa-QR결제" type="number" placeholder="0"></div>
+      <div><label class="form-label">잔금</label><input class="form-input essa" id="essa-잔금" type="number" value="0"></div>
+      <div><label class="form-label">섬섬페이</label><input class="form-input essa" id="essa-섬섬페이" type="number" placeholder="0"></div>
+      <div><label class="form-label">네이버페이</label><input class="form-input essa" id="essa-네이버페이" type="number" placeholder="0"></div>
+      <div><label class="form-label">사은품비</label><input class="form-input essa" id="essa-사은품비" type="number" value="0"></div>
+      <div><label class="form-label">패브릭쿠션</label><input class="form-input essa" id="essa-패브릭쿠션" type="number" placeholder="0"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn btn-ghost btn-full" onclick="essaGoStep(2)">← 이전</button>
+      <button class="btn btn-green btn-full" onclick="submitESSA()">✓ DB에 저장</button>
+    </div>
+  </div>`;
+
+  document.getElementById('form-essa').innerHTML = html;
+  const pdInput = document.getElementById('essa-판매일');
+  if (pdInput) pdInput.addEventListener('change', () => updateDateInfo('essa-판매일'));
+}
+
+function updateESSACalc() {
+  const n = Number(document.getElementById('essa-정상가')?.value||0);
+  const s = Number(document.getElementById('essa-할인가')?.value||0);
+  if (document.getElementById('essa-cb-dc')) {
+    document.getElementById('essa-cb-dc').textContent = (n&&s) ? ((s-n)/n*100).toFixed(1)+'%' : '-';
+  }
+}
+
+function saveESSAFormData() {
+  ['판매일','판매자','구매용도','고객명','연락처','연령대','지역1','지역2','지역3',
+   '상품명','규격','소재','소재타입','색상','수량','스툴옵션','출고','배송일',
+   '정상가','할인가','MG','카드','현금','지역상품권','카드형상품권','QR결제','잔금',
+   '섬섬페이','네이버페이','사은품비','패브릭쿠션'].forEach(k => {
+    const el = document.getElementById('essa-'+k);
+    if (el) essaFormData[k] = el.value;
+  });
+}
+function restoreESSAFormData() {
+  Object.entries(essaFormData).forEach(([k,v]) => {
+    const el = document.getElementById('essa-'+k);
+    if (el && v !== undefined) el.value = v;
+  });
+  updateESSACalc();
+  if (document.getElementById('essa-지역1')) updateRegion2('essa');
+}
+function essaGoStep(n) {
+  saveESSAFormData();
+  essaStep = n;
+  renderESSAForm();
+  restoreESSAFormData();
+}
+
+async function submitESSA() {
+  saveESSAFormData();
+  const d = essaFormData;
+  const body = {
+    판매일: d.판매일||new Date().toISOString().slice(0,10),
+    판매자: d.판매자||null, 고객명: d.고객명||null, 연락처: d.연락처||null,
+    연령대: d.연령대||null, 지역1: d.지역1||null, 지역2: d.지역2||null, 지역3: d.지역3||null,
+    상품명: d.상품명||null, 규격: d.규격||null, 소재: d.소재||null,
+    소재타입: d.소재타입||null, 색상: d.색상||null, 수량: Number(d.수량)||1,
+    스툴옵션: d.스툴옵션||null, 출고: d.출고||null, 구매용도: d.구매용도||null,
+    배송일: d.배송일||null,
+    정상가: Number(d.정상가)||null, 할인가: Number(d.할인가)||null,
+    MG: Number(d.MG)||null,
+    카드: Number(d.카드)||null, 현금: Number(d.현금)||null,
+    지역상품권: Number(d.지역상품권)||null, 카드형상품권: Number(d.카드형상품권)||null,
+    QR결제: Number(d.QR결제)||null, 잔금: Number(d.잔금)||0,
+    섬섬페이: Number(d.섬섬페이)||null, 네이버페이: Number(d.네이버페이)||null,
+    사은품비: Number(d.사은품비)||0, 패브릭쿠션: Number(d.패브릭쿠션)||null,
+  };
+  const res = await fetch('/api/ESSA/create', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (data.ok) {
+    toast(`✓ 저장 완료 (${data.NO})`, 'success');
+    essaFormData = {};
+    essaStep = 1;
+    showPage('list');
+  } else {
+    toast('저장 실패: '+JSON.stringify(data), 'error');
+  }
+}
+
+// ── 수정 모달 ─────────────────────────────────────────────────────────────────
+// ── 목록 행 클릭 → 고객조회 카드뷰 팝업 ─────────────────────────────────────────────────
+function closeCustomerPopup() {
+  document.getElementById('cust-popup').classList.remove('open');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCustomerPopup(); });
+
+function renderCustomerPopup(items, isAce) {
+  const g = items[0];
+  const accent = isAce ? 'var(--ace)' : 'var(--essa)';
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const won = v => Math.round(Number(v) || 0).toLocaleString('ko-KR') + '원';
+  const dow = ['일','월','화','수','목','금','토'];
+  const fmtDate = s => {
+    if (!s) return '-';
+    const d = new Date(s);
+    return isNaN(d) ? esc(String(s).slice(0,10)) : `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${dow[d.getDay()]})`;
+  };
+  const 주소 = [g.지역1, g.지역2, g.지역3].filter(v => v).join(' ');
+  const 총금액 = items.reduce((t, it) => t + (Number(it.할인가) || 0), 0);
+  const 총MG = items.reduce((t, it) => t + (Number(it['M/G']) || 0), 0);
+  const mgRate = 총금액 && 총MG ? ' · ' + (총MG / 총금액 * 100).toFixed(1) + '%' : '';
+
+  const itemsHtml = items.map((item, i) => {
+    const chips = [isAce && item.타입 ? item.타입 + ' 타입' : '', item.규격, item.등급, item.소재, item.색상, item.수량 ? item.수량 + '개' : '',
+      item.구매용도 ? '용도 ' + item.구매용도 : '',
+      (item['출고 방법'] || item.출고) ? '출고 ' + (item['출고 방법'] || item.출고) : ''].filter(Boolean);
+    const dc = Number(item['D.C%']);
+    const old = Number(item.정상가) > Number(item.할인가) ? `<span class="cp-price-old">${won(item.정상가)}</span>` : '';
+    const pays = [['카드', item.카드], ['현금', item.현금], ['지역상품권', item.지역상품권], ['카드형상품권', item.카드형상품권], ['QR', item.QR결제], ['잔금', item.잔금]]
+      .filter(p => Number(p[1]) > 0);
+    return `
+      <div class="cp-item">
+        <div class="cp-item-title">${items.length > 1 ? (i + 1) + '. ' : ''}${esc(item.상품명 || '-')}</div>
+        ${chips.length ? `<div class="cp-chips">${chips.map(c => `<span class="cp-chip">${esc(c)}</span>`).join('')}</div>` : ''}
+        <div class="cp-price">
+          <span class="cp-price-main">${won(item.할인가)}</span>
+          ${old}
+          ${item['M/G'] != null && item['M/G'] !== '' ? `<span class="cp-mg">M/G ${won(item['M/G'])}</span>` : ''}
+          ${dc ? `<span class="cp-dc">${(Math.abs(dc) * 100).toFixed(1)}% 할인</span>` : ''}
+        </div>
+        ${pays.length ? `<div class="cp-pay">${pays.map(([k, v]) => `<span>${k}</span><span>${won(v)}</span>`).join('')}</div>` : ''}
+      </div>`;
+  }).join('');
+
+  const tel = String(g.연락처 || '').replace(/[^0-9+]/g, '');
+  const panel = document.getElementById('cust-popup-panel');
+  panel.style.setProperty('--cp-accent', accent);
+  document.getElementById('cp-name').textContent = g.고객명 || '-';
+  document.getElementById('cp-sub').textContent = `${isAce ? 'ACE' : 'ESSA'} · ${fmtDate(g.판매일).replace(/<[^>]*>/g, '')}`;
+  document.getElementById('cp-body').innerHTML = `
+    <div class="cp-summary">
+      <div class="cp-box"><div class="cp-box-label">총 금액</div><div class="cp-box-value" style="color:${accent}">${won(총금액)}</div></div>
+      <div class="cp-box"><div class="cp-box-label">M/G${mgRate}</div><div class="cp-box-value" style="color:var(--green)">${won(총MG)}</div></div>
+      <div class="cp-box"><div class="cp-box-label">상품</div><div class="cp-box-value">${items.length}건</div></div>
+    </div>
+    <dl class="cp-info">
+      <dt>판매자</dt><dd>${esc(g.판매자 || '-')}</dd>
+      <dt>배송일</dt><dd>${fmtDate(g.배송일)}</dd>
+      <dt>연락처</dt><dd>${tel ? `<a href="tel:${tel}">${esc(g.연락처)}</a>` : '-'}</dd>
+      <dt>주소</dt><dd>${esc(주소 || '-')}</dd>
+    </dl>
+    ${itemsHtml}`;
+  document.getElementById('cp-body').scrollTop = 0;
+  document.getElementById('cust-popup').classList.add('open');
+}
+
+async function openCustomerPopup(no) {
+  try {
+    const store = currentStore;
+    const rec = await (await fetch(`/api/${store}/record/${no}`)).json();
+    const date = (rec.판매일 || '').slice(0, 10);
+    let rows = [rec];
+    // 같은 고객 + 같은 판매일의 모든 상품을 한 카드로 묶음 (고객조회와 동일)
+    if (rec.고객명 && date) {
+      const params = new URLSearchParams({ year: date.slice(0,4), month: String(Number(date.slice(5,7))), name: rec.고객명, region: '', page: 1, size: 200 });
+      const res = await fetch(`/api/${store}/customers?${params}`);
+      if (res.ok) {
+        const d = await res.json();
+        const same = (d.rows || []).filter(r => r.고객명 === rec.고객명 && (r.판매일 || '').slice(0,10) === date);
+        if (same.length) rows = same;
+      }
+    }
+    renderCustomerPopup(rows, store === 'ACE');
+  } catch (e) {
+    toast('고객 정보를 불러오지 못했습니다: ' + e.message, 'error');
+  }
+}
+
+async function openEdit(no) {
+  editingNo = no;
+  const res = await fetch(`/api/${currentStore}/record/${no}`);
+  const data = await res.json();
+
+  document.getElementById('edit-modal-title').textContent = `수정: ${no} · ${data.고객명||''}`;
+
+  const fields = currentStore === 'ACE'
+    ? ['판매일','판매자','고객명','연락처','지역1','지역2','지역3','상품명','규격','등급','grade','색상','수량','구매용도','정상가','할인가','출고가','배송비','카드수수료','카드','현금','QR결제','잔금','배송일','출고 방법']
+    : ['판매일','판매자','고객명','연락처','지역1','지역2','지역3','상품명','규격','소재','소재타입','색상','수량','구매용도','연령대','정상가','할인가','M/G','카드','현금','QR결제','잔금','배송일','출고'];
+
+  const html = `<div class="form-grid">${fields.map(f => `
+    <div>
+      <label class="form-label">${f}</label>
+      <input class="form-input" id="edit-${f.replace(/[^a-zA-Z가-힣0-9]/g,'_')}" value="${data[f]??''}" placeholder="${f}">
+    </div>`).join('')}
+  </div>`;
+
+  document.getElementById('edit-modal-body').innerHTML = html;
+  document.getElementById('edit-modal').classList.add('open');
+  window._editFields = fields;
+  window._editData = data;
+}
+
+function closeModal() {
+  document.getElementById('edit-modal').classList.remove('open');
+  editingNo = null;
+  // 캘린더 상세 팝업 시 숨겼던 버튼 복원
+  const btns = document.querySelector('#edit-modal .modal > div:last-child');
+  if (btns) btns.style.display = '';
+}
+
+async function saveEdit() {
+  const fields = window._editFields;
+  const body = {};
+  fields.forEach(f => {
+    const el = document.getElementById('edit-'+f.replace(/[^a-zA-Z가-힣0-9]/g,'_'));
+    if (el) body[f] = el.value || null;
+  });
+  const res = await fetch(`/api/${currentStore}/record/${editingNo}`, {
+    method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (data.ok) { toast('✓ 수정 완료', 'success'); closeModal(); loadList(); }
+  else toast('수정 실패', 'error');
+}
+
+async function deleteRecord() {
+  if (!confirm(`${editingNo} 레코드를 삭제하시겠습니까?`)) return;
+  const res = await fetch(`/api/${currentStore}/record/${editingNo}`, { method: 'DELETE' });
+  const data = await res.json();
+  if (data.ok) { toast('삭제 완료', 'success'); closeModal(); loadList(); }
+  else toast('삭제 실패', 'error');
+}
+
+// ── 엑셀 내보내기 ─────────────────────────────────────────────────────────────
+function exportExcel() {
+  const month = document.getElementById('filter-month').value;
+  const year = document.getElementById('filter-year').value;
+  const seller = document.getElementById('filter-seller').value;
+  window.open(`/api/${currentStore}/export?year=${year}&month=${month}&seller=${seller}`);
+}
+
+
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 📅 매출 캘린더
+// ══════════════════════════════════════════════════════════════════════════════
+let calState = { year: new Date().getFullYear(), month: new Date().getMonth()+1, seller: '' };
+let calInited = false;
+
+async function initCalendar() {
+  const el = document.getElementById('page-calendar');
+  if (!el) return;
+  el.innerHTML = '<div style="color:var(--muted);padding:30px;text-align:center">로딩 중...</div>';
+
+  // 판매자 목록 로드
+  let sellers = [];
+  try {
+    const r = await fetch('/api/'+currentStore+'/sellers-list');
+    sellers = await r.json();
+  } catch(e) { console.warn('sellers-list error', e); }
+
+  const sellerOpts = ['<option value="">전체 판매자</option>',
+    ...sellers.map(s => `<option value="${s}" ${calState.seller===s?'selected':''}>${s}</option>`)
+  ].join('');
+
+  el.innerHTML = `
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <button class="btn btn-ghost btn-sm" onclick="calMove(-1)">◀ 이전</button>
+        <span style="font-size:18px;font-weight:900;min-width:120px;text-align:center" id="cal-title">${calState.year}년 ${calState.month}월</span>
+        <button class="btn btn-ghost btn-sm" onclick="calMove(1)">다음 ▶</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="number" class="form-input" id="cal-year" value="${calState.year}" min="2020" max="2030" style="width:80px" oninput="calState.year=Number(this.value);loadCalendar()">
+        <select class="form-input" id="cal-month" style="width:80px" onchange="calState.month=Number(this.value);loadCalendar()">
+          ${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${calState.month===i+1?'selected':''}>${i+1}월</option>`).join('')}
+        </select>
+        <select class="form-input" id="cal-seller" style="width:110px" onchange="calState.seller=this.value;loadCalendar()">
+          ${sellerOpts}
+        </select>
+      </div>
+    </div>
+    <div id="cal-stats" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px"></div>
+    <div id="cal-grid"></div>
+  </div>`;
+
+  loadCalendar();
+}
+
+async function calMove(dir) {
+  calState.month += dir;
+  if (calState.month > 12) { calState.month = 1; calState.year++; }
+  if (calState.month < 1)  { calState.month = 12; calState.year--; }
+  const t = document.getElementById('cal-title');
+  if (t) t.textContent = `${calState.year}년 ${calState.month}월`;
+  const ym = document.getElementById('cal-month');
+  if (ym) ym.value = calState.month;
+  const yy = document.getElementById('cal-year');
+  if (yy) yy.value = calState.year;
+  loadCalendar();
+}
+
+async function loadCalendar() {
+  const grid = document.getElementById('cal-grid');
+  const stats = document.getElementById('cal-stats');
+  if (!grid) return;
+  grid.innerHTML = '<div style="color:var(--muted);padding:20px">로딩 중...</div>';
+
+  const params = new URLSearchParams({ year: calState.year, month: calState.month, seller: calState.seller });
+  const res = await fetch('/api/'+currentStore+'/calendar?'+params);
+  const rows = await res.json();
+
+  // 날짜별 집계
+  const dayMap = {};
+  rows.forEach(r => {
+    const day = (r.판매일||'').slice(8,10);
+    if (!day) return;
+    if (!dayMap[day]) dayMap[day] = { sales: 0, cnt: 0 };
+    dayMap[day].sales += Number(r.할인가)||0;
+    dayMap[day].cnt++;
+  });
+
+  // 통계
+  const total = rows.reduce((t,r) => t + (Number(r.할인가)||0), 0);
+  const days  = Object.keys(dayMap).length;
+  const avg   = days ? Math.round(total / days) : 0;
+  if (stats) stats.innerHTML = `
+    <div class="calc-badge cb-green" style="flex:1;min-width:120px"><div class="cb-label">월 매출</div><div class="cb-value">₩${Math.round(total).toLocaleString('ko-KR')}</div></div>
+    <div class="calc-badge cb-blue" style="flex:1;min-width:120px"><div class="cb-label">거래 건수</div><div class="cb-value">${rows.length}건</div></div>
+    <div class="calc-badge cb-orange" style="flex:1;min-width:120px"><div class="cb-label">영업일 평균</div><div class="cb-value">₩${avg.toLocaleString('ko-KR')}</div></div>`;
+
+  // 달력 그리기
+  const firstDay = new Date(calState.year, calState.month-1, 1).getDay();
+  const lastDate = new Date(calState.year, calState.month, 0).getDate();
+  const dayNames = ['일','월','화','수','목','금','토'];
+
+  let html = `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px">`;
+  dayNames.forEach((d,i) => {
+    const col = i===0?'var(--red)':i===6?'#4f8ef7':'var(--muted)';
+    html += `<div style="text-align:center;font-size:11px;font-weight:700;color:${col};padding:6px 0">${d}</div>`;
+  });
+
+  // 빈 칸
+  for (let i=0; i<firstDay; i++) html += '<div></div>';
+
+  for (let d=1; d<=lastDate; d++) {
+    const dd = String(d).padStart(2,'0');
+    const info = dayMap[dd];
+    const dow = new Date(calState.year, calState.month-1, d).getDay();
+    const isSun = dow===0, isSat = dow===6;
+    const bg = info ? (info.sales > 0 ? '#0d2a1a' : '#1a0d0d') : 'var(--bg3)';
+    const border = info ? '1px solid #1a4a30' : '1px solid var(--border)';
+    const dayCol = isSun?'var(--red)':isSat?'#4f8ef7':'var(--text)';
+    html += `<div style="background:${bg};border:${border};border-radius:8px;padding:8px 6px;min-height:70px;cursor:${info?'pointer':'default'}" ${info?`onclick="showDayDetail('${dd}')"`:''}">
+      <div style="font-size:12px;font-weight:700;color:${dayCol}">${d}</div>
+      ${info ? `<div style="font-size:10px;color:var(--green);margin-top:4px">₩${Math.round(info.sales).toLocaleString('ko-KR')}</div>
+                <div style="font-size:10px;color:var(--muted)">${info.cnt}건</div>` : ''}
+    </div>`;
+  }
+  html += '</div>';
+  grid.innerHTML = html;
+  // 일별 상세용 데이터 저장
+  window._calRows = rows;
+  window._calYear = calState.year;
+  window._calMonth = calState.month;
+}
+
+function showDayDetail(dd) {
+  const rows = (window._calRows||[]).filter(r => (r.판매일||'').slice(8,10) === dd);
+  if (!rows.length) return;
+  const date = `${window._calYear}-${String(window._calMonth).padStart(2,'0')}-${dd}`;
+  const total = rows.reduce((t,r)=>t+(Number(r.할인가)||0),0);
+  const body = rows.map(r=>`<tr>
+    <td>${r.판매자||''}</td>
+    <td style="font-weight:600">${r.고객명||''}</td>
+    <td>${r.상품명||''}</td>
+    <td class="num-col ace-col">₩${Math.round(Number(r.할인가)||0).toLocaleString('ko-KR')}</td>
+  </tr>`).join('');
+  document.getElementById('edit-modal-title').textContent = date + ' 매출 상세';
+  document.getElementById('edit-modal-body').innerHTML = `
+    <div style="margin-bottom:12px;color:var(--green);font-weight:700">
+      합계: ₩${Math.round(total).toLocaleString('ko-KR')} / ${rows.length}건
+    </div>
+    <table style="width:100%;border-collapse:collapse">
+      <thead><tr style="background:var(--bg3)">
+        <th style="padding:6px;text-align:left;font-size:11px">판매자</th>
+        <th style="padding:6px;font-size:11px">고객명</th>
+        <th style="padding:6px;font-size:11px">상품명</th>
+        <th style="padding:6px;font-size:11px;text-align:right">금액</th>
+      </tr></thead>
+      <tbody>${body}</tbody>
+    </table>`;
+  // 저장/삭제 버튼 숨기기
+  const btns = document.querySelector('#edit-modal .modal > div:last-child');
+  if (btns) btns.style.display = 'none';
+  document.getElementById('edit-modal').classList.add('open');
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 📈 매출 리포트
+// ══════════════════════════════════════════════════════════════════════════════
+let rptState = { year: String(new Date().getFullYear()), month: '', seller: '', purpose: '' };
+let rptChart1 = null, rptChart2 = null, rptChart3 = null;
+
+async function initReport() {
+  const el = document.getElementById('page-report');
+  if (!el) return;
+  el.innerHTML = '<div style="color:var(--muted);padding:30px;text-align:center">로딩 중...</div>';
+
+  let years = [], sellers = [], purposes = [];
+  try {
+    [years, sellers, purposes] = await Promise.all([
+      fetch('/api/'+currentStore+'/years').then(r=>r.json()),
+      fetch('/api/'+currentStore+'/sellers-list').then(r=>r.json()),
+      fetch('/api/'+currentStore+'/purposes').then(r=>r.json()),
+    ]);
+  } catch(e) { console.warn('report filter error', e); }
+
+  const isAce = currentStore === 'ACE';
+  const curYr = new Date().getFullYear();
+  if (!rptState.year) rptState.year = String(curYr);
+
+  const yearOpts = ['<option value="">전체</option>',
+    ...years.map(y=>`<option value="${y}" ${rptState.year==y?'selected':''}>${y}년</option>`)].join('');
+  const sellerOpts = ['<option value="">전체 판매자</option>',
+    ...sellers.map(s=>`<option value="${s}" ${rptState.seller===s?'selected':''}>${s}</option>`)].join('');
+  const purposeOpts = ['<option value="">전체 구매용도</option>',
+    ...purposes.map(p=>`<option value="${p}" ${rptState.purpose===p?'selected':''}>${p}</option>`)].join('');
+  const monthOpts = ['<option value="">전체 월</option>',
+    ...Array.from({length:12},(_,i)=>`<option value="${i+1}" ${rptState.month==i+1?'selected':''}>${i+1}월</option>`)].join('');
+
+  // ACE/ESSA 공통 차트 canvases
+  const aceCharts = isAce ? `
+    <div class="rpt-charts-grid">
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">7. 등급별 판매 비중</h3><div class="rpt-chart-wrap"><canvas id="gradeChart"></canvas></div></div>
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">8. 판매자별 매출 실적</h3><div class="rpt-chart-wrap"><canvas id="aceSellerChart"></canvas></div></div>
+    </div>
+    <div class="rpt-charts-grid">
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">9. 등급별 매출액 비교</h3><div class="rpt-chart-wrap"><canvas id="aceMaterialSalesChart"></canvas></div></div>
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">10. 등급별 판매수량 비교</h3><div class="rpt-chart-wrap"><canvas id="aceMaterialQtyChart"></canvas></div></div>
+    </div>
+    <div class="rpt-charts-grid">
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">11. 등급별 판매수량 (1인용)</h3><div class="rpt-chart-wrap"><canvas id="singleBedGradeChart"></canvas></div></div>
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">12. 등급별 판매수량 (2인용)</h3><div class="rpt-chart-wrap"><canvas id="doubleBedGradeChart"></canvas></div></div>
+    </div>
+    <div class="rpt-charts-grid">
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">13. 프레임 상품별 판매수량</h3><div class="rpt-chart-wrap"><canvas id="frameProductChart"></canvas></div></div>
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">14. 프레임 색상별 판매수량</h3><div class="rpt-chart-wrap"><canvas id="frameColorChart"></canvas></div></div>
+    </div>
+    <div class="rpt-charts-grid">
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">15. 전년대비 월별 매출 실적</h3><div class="rpt-chart-wrap"><canvas id="relatedItemChart"></canvas></div></div>
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">16. 월별 할인율 추이</h3><div class="rpt-chart-wrap"><canvas id="discountRateChart"></canvas></div></div>
+    </div>` : `
+    <div class="rpt-charts-grid">
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">7. 연령대별 매출 분석</h3><div class="rpt-chart-wrap"><canvas id="ageChart"></canvas></div></div>
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">8. 판매자별 매출 실적</h3><div class="rpt-chart-wrap"><canvas id="essaSellerChart"></canvas></div></div>
+    </div>
+    <div class="rpt-charts-grid">
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">9. 소재별 매출액 비교</h3><div class="rpt-chart-wrap"><canvas id="essaMaterialSalesChart"></canvas></div></div>
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">10. 소재별 판매수량 비교</h3><div class="rpt-chart-wrap"><canvas id="essaMaterialQtyChart"></canvas></div></div>
+    </div>
+    <div class="rpt-charts-grid">
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">11. 상품별 판매수량</h3><div class="rpt-chart-wrap"><canvas id="productQtyChart"></canvas></div></div>
+      <div class="rpt-chart-card"><h3 class="rpt-chart-title">12. 색상별 판매수량</h3><div class="rpt-chart-wrap"><canvas id="colorQtyChart"></canvas></div></div>
+    </div>`;
+
+  el.innerHTML = `
+  <style>
+    .rpt-charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+    .rpt-chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:18px}
+    .rpt-chart-title{font-size:13px;font-weight:700;margin-bottom:12px;color:var(--text)}
+    .rpt-chart-wrap{height:280px;position:relative}
+    .rpt-stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:18px;position:relative}
+    .rpt-stat-icon{font-size:2em;margin-bottom:6px}
+    .rpt-stat-label{color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+    .rpt-stat-val{font-size:20px;font-weight:900;color:var(--text)}
+    .rpt-stat-change{position:absolute;top:14px;right:14px;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700}
+    .rpt-pos{background:#0d2a1a;color:var(--green)} .rpt-neg{background:#2a0d0d;color:var(--red)}
+    @media(max-width:768px){.rpt-charts-grid{grid-template-columns:1fr}}
+  </style>
+  <div class="card" style="margin-bottom:14px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select class="form-input" id="rpt-year" style="width:90px" onchange="rptState.year=this.value;loadReport()">${yearOpts}</select>
+      <select class="form-input" id="rpt-month" style="width:80px" onchange="rptState.month=this.value;loadReport()">${monthOpts}</select>
+      <select class="form-input" id="rpt-seller" style="width:110px" onchange="rptState.seller=this.value;loadReport()">${sellerOpts}</select>
+      <select class="form-input" id="rpt-purpose" style="width:110px" onchange="rptState.purpose=this.value;loadReport()">${purposeOpts}</select>
+      <button class="btn btn-ghost btn-sm" onclick="rptState={year:'',month:'',seller:'',purpose:''};initReport()">초기화</button>
+    </div>
+  </div>
+  <div id="rpt-stats" style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px"></div>
+  <div class="rpt-charts-grid">
+    <div class="rpt-chart-card"><h3 class="rpt-chart-title">1. 월별 매출 추이</h3><div class="rpt-chart-wrap"><canvas id="monthlySalesChart"></canvas></div></div>
+    <div class="rpt-chart-card"><h3 class="rpt-chart-title">2. 월별 판매 건수 추이</h3><div class="rpt-chart-wrap"><canvas id="monthlyOrdersChart"></canvas></div></div>
+  </div>
+  <div class="rpt-charts-grid">
+    <div class="rpt-chart-card"><h3 class="rpt-chart-title">3. 구매용도별 매출 비중</h3><div class="rpt-chart-wrap"><canvas id="purposeChart"></canvas></div></div>
+    <div class="rpt-chart-card"><h3 class="rpt-chart-title">4. 사이즈별 매출 비중</h3><div class="rpt-chart-wrap"><canvas id="sizeChart"></canvas></div></div>
+  </div>
+  <div class="rpt-charts-grid">
+    <div class="rpt-chart-card"><h3 class="rpt-chart-title">5. 지역별 판매 비중 (시/군/구)</h3><div class="rpt-chart-wrap"><canvas id="region2Chart"></canvas></div></div>
+    <div class="rpt-chart-card"><h3 class="rpt-chart-title">6. 지역별 판매 비중 (읍/면/동)</h3><div class="rpt-chart-wrap"><canvas id="region3Chart"></canvas></div></div>
+  </div>
+  ${aceCharts}`;
+
+  rptCharts = {};
+  loadReport();
+}
+
+// ── 리포트 차트 전체 로드 ─────────────────────────────────────────────────────
+let rptCharts = {};
+
+function rptMakeChart(id, type, labels, datasets, opts={}) {
+  if (rptCharts[id]) rptCharts[id].destroy();
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  rptCharts[id] = new Chart(ctx, {
+    type, data: { labels, datasets },
+    options: { responsive:true, maintainAspectRatio:false, ...opts }
+  });
+}
+
+async function rptFetch(endpoint, params) {
+  const p = new URLSearchParams({ ...params, year: rptState.year, month: rptState.month,
+    seller: rptState.seller, purpose: rptState.purpose,
+    prev_year: rptState.year ? String(Number(rptState.year)-1) : '' });
+  const r = await fetch('/api/'+currentStore+'/'+endpoint+'?'+p);
+  return r.json();
+}
+
+const RPT_COLORS = ['#4f8ef7','#f7934f','#34d47a','#f7c34f','#a78bfa','#f472b6','#38bdf8','#fb923c','#86efac','#fca5a5'];
+
+function rptTwoBar(id, d, yFmt) {
+  const hide = !rptState.year;
+  const yr = rptState.year ? rptState.year.slice(-2) : '';
+  const py = rptState.year ? String(Number(rptState.year)-1).slice(-2) : '';
+  const ds = [];
+  if (!hide && d.prev && d.prev.some(v=>v>0))
+    ds.push({ label: py+'년', data: d.prev, backgroundColor:'rgba(102,126,234,0.6)', borderColor:'#667eea', borderWidth:1 });
+  ds.push({ label: hide?'매출':yr+'년', data: d.current, backgroundColor:'rgba(118,75,162,0.7)', borderColor:'#764ba2', borderWidth:1 });
+  rptMakeChart(id, 'bar', d.labels, ds, {
+    plugins:{ legend:{ display:!hide } },
+    scales:{ y:{ beginAtZero:true, ticks:{ callback: yFmt||( v=>'₩'+(v/1000000).toFixed(1)+'M') } } }
+  });
+}
+
+function rptPctBar(id, d) {
+  const hide = !rptState.year;
+  const yr = rptState.year ? rptState.year.slice(-2) : '';
+  const py = rptState.year ? String(Number(rptState.year)-1).slice(-2) : '';
+  const toP = (arr) => { const t=arr.reduce((s,v)=>s+v,0); return arr.map(v=>t>0?+(v/t*100).toFixed(1):0); };
+  const ds = [];
+  if (!hide && d.prev && d.prev.some(v=>v>0))
+    ds.push({ label: py+'년', data: toP(d.prev), backgroundColor:'rgba(250,112,154,0.5)', borderColor:'#fa709a', borderWidth:1 });
+  ds.push({ label: hide?'비중':yr+'년', data: toP(d.current), backgroundColor:'rgba(118,75,162,0.7)', borderColor:'#764ba2', borderWidth:1 });
+  rptMakeChart(id, 'bar', d.labels, ds, {
+    plugins:{ legend:{ display:!hide }, tooltip:{ callbacks:{ label: c=>c.dataset.label+': '+c.parsed.y.toFixed(1)+'%' } } },
+    scales:{ y:{ beginAtZero:true, ticks:{ callback: v=>v.toFixed(1)+'%' } } }
+  });
+}
+
+async function loadReport() {
+  try {
+    // 통계
+    const stats = await rptFetch('report-stats', {});
+    const s = stats.current || {}, ch = stats.changes || {};
+    const mkChg = (v) => v===0 ? '' : `<span class="rpt-stat-change ${v>0?'rpt-pos':'rpt-neg'}">${v>0?'▲':'▼'}${Math.abs(v)}%</span>`;
+    const statsEl = document.getElementById('rpt-stats');
+    if (statsEl) statsEl.innerHTML = [
+      ['💰','총 매출','₩'+Math.round(s.sales||0).toLocaleString('ko-KR'), ch.sales],
+      ['📊','월평균 매출','₩'+Math.round(s.monthly_avg||0).toLocaleString('ko-KR'), ch.monthly_avg],
+      ['🛒','총 거래 건수',Math.round(s.orders||0).toLocaleString()+'건', ch.orders],
+      ['📦','총 판매 수량',Math.round(s.qty||0).toLocaleString()+'개', ch.qty],
+      ['📈','평균 거래액','₩'+Math.round(s.avg||0).toLocaleString('ko-KR'), ch.avg],
+    ].map(([icon,label,val,chg])=>`
+      <div class="rpt-stat-card">
+        <div class="rpt-stat-icon">${icon}</div>
+        <div class="rpt-stat-label">${label}</div>
+        <div class="rpt-stat-val">${val}</div>
+        ${chg!==undefined?mkChg(chg):''}
+      </div>`).join('');
+
+    const isAce = currentStore === 'ACE';
+
+    // 1. 월별 매출 (선 그래프)
+    const m1 = await rptFetch('report-monthly', { agg_col:'할인가' });
+    const lblM = m1.months.map(m=>m+'월');
+    const hide = !rptState.year;
+    const yr = rptState.year ? rptState.year.slice(-2) : '';
+    const py = rptState.year ? String(Number(rptState.year)-1).slice(-2) : '';
+    const ds1 = [];
+    if (!hide && m1.prev.some(v=>v>0)) ds1.push({
+      label:py+'년', data:m1.prev, borderColor:'#667eea',
+      backgroundColor:'rgba(102,126,234,0.08)', fill:true, tension:0.4, pointRadius:4, pointHoverRadius:6
+    });
+    ds1.push({
+      label:hide?'매출':yr+'년', data:m1.current, borderColor:'#4f8ef7',
+      backgroundColor:'rgba(79,142,247,0.12)', fill:true, tension:0.4, pointRadius:4, pointHoverRadius:6
+    });
+    rptMakeChart('monthlySalesChart','line',lblM,ds1,{
+      plugins:{legend:{display:!hide}},
+      scales:{y:{beginAtZero:true, ticks:{callback:v=>'₩'+(v/1000000).toFixed(1)+'M'}}}
+    });
+
+    // 2. 월별 건수 (선 그래프)
+    const m2 = await rptFetch('report-monthly', { agg_col:'건수' });
+    const ds2 = [];
+    if (!hide && m2.prev.some(v=>v>0)) ds2.push({
+      label:py+'년', data:m2.prev, borderColor:'#667eea',
+      backgroundColor:'rgba(102,126,234,0.08)', fill:true, tension:0.4, pointRadius:4, pointHoverRadius:6
+    });
+    ds2.push({
+      label:hide?'건수':yr+'년', data:m2.current, borderColor:'#34d47a',
+      backgroundColor:'rgba(52,212,122,0.12)', fill:true, tension:0.4, pointRadius:4, pointHoverRadius:6
+    });
+    rptMakeChart('monthlyOrdersChart','line',lblM,ds2,{
+      plugins:{legend:{display:!hide}},
+      scales:{y:{beginAtZero:true, ticks:{callback:v=>v+'건'}}}
+    });
+
+    // 3. 구매용도
+    const d3 = await rptFetch('report-query', { group_col:'구매용도' });
+    rptPctBar('purposeChart', d3);
+
+    // 4. 사이즈(규격)
+    const d4 = await rptFetch('report-query', { group_col:'규격' });
+    rptPctBar('sizeChart', d4);
+
+    // 5. 지역2
+    const d5 = await rptFetch('report-query', { group_col:'지역2' });
+    rptPctBar('region2Chart', d5);
+
+    // 6. 지역3
+    const d6 = await rptFetch('report-query', { group_col:'지역3' });
+    rptPctBar('region3Chart', d6);
+
+    if (isAce) {
+      // 7. 등급 비중(grade)
+      const d7 = await rptFetch('report-query', { group_col:'grade' });
+      rptPctBar('gradeChart', d7);
+
+      // 8. 판매자별 매출
+      const d8 = await rptFetch('report-query', { group_col:'판매자' });
+      rptTwoBar('aceSellerChart', d8);
+
+      // 9. 등급별 매출액
+      const d9 = await rptFetch('report-query', { group_col:'등급' });
+      rptTwoBar('aceMaterialSalesChart', d9);
+
+      // 10. 등급별 판매수량
+      const d10 = await rptFetch('report-query', { group_col:'등급', agg_col:'수량' });
+      rptTwoBar('aceMaterialQtyChart', d10, v=>v+'개');
+
+      // 11. 등급별 1인용
+      const p11 = new URLSearchParams({ group_col:'등급', agg_col:'수량',
+        year: rptState.year, prev_year: rptState.year?String(Number(rptState.year)-1):'',
+        month: rptState.month, seller: rptState.seller, purpose: rptState.purpose,
+        extra_where: '' });
+      // 규격 필터로 DS/SS/DD 포함된 것만 -> 별도 API 없이 group_col=규격으로 대체
+      const d11 = await rptFetch('report-query', { group_col:'등급', agg_col:'수량', limit:20 });
+      rptTwoBar('singleBedGradeChart', d11, v=>v+'개');
+
+      // 12. 등급별 2인용
+      rptTwoBar('doubleBedGradeChart', d11, v=>v+'개');
+
+      // 13. 상품별 판매수량 (분류2 = 세트 OR 프레임 자동 적용)
+      const p13 = new URLSearchParams({
+        group_col:'상품명', agg_col:'수량', limit:15,
+        year: rptState.year, prev_year: rptState.year ? String(Number(rptState.year)-1) : '',
+        month: rptState.month||'', seller: rptState.seller||'', purpose: rptState.purpose||'',
+        filter_col:'분류2', filter_vals:'세트,프레임'
+      });
+      const r13 = await fetch('/api/'+currentStore+'/report-query-extra?'+p13);
+      const d13 = await r13.json();
+      rptTwoBar('frameProductChart', d13, v=>v+'개');
+
+      // 14. 프레임 색상별 수량
+      const d14 = await rptFetch('report-query', { group_col:'색상', agg_col:'수량', limit:10 });
+      rptTwoBar('frameColorChart', d14, v=>v+'개');
+
+      // 15. 전년대비 월별 매출 실적 (막대: 전년 / 선: 올해 + 증감률 툴팁)
+      const d15 = await rptFetch('report-monthly', { agg_col:'할인가' });
+      const d15cur = d15.current;
+      const d15prv = d15.prev;
+      const d15chg = d15cur.map((v,i) => {
+        const p = d15prv[i];
+        return p > 0 ? +((v - p) / p * 100).toFixed(1) : null;
+      });
+      const d15Ds = [
+        {
+          type:'bar', label: (py||'전년')+'년 매출',
+          data: d15prv,
+          backgroundColor:'rgba(102,126,234,0.45)', borderColor:'#667eea', borderWidth:1, borderRadius:4, yAxisID:'y'
+        },
+        {
+          type:'bar', label: (yr||'올해')+'년 매출',
+          data: d15cur,
+          backgroundColor:'rgba(79,142,247,0.7)', borderColor:'#4f8ef7', borderWidth:1, borderRadius:4, yAxisID:'y'
+        },
+        {
+          type:'line', label:'전년대비 증감률',
+          data: d15chg,
+          borderColor:'#f7934f', backgroundColor:'rgba(247,147,79,0.12)',
+          fill:false, tension:0.4, pointRadius:5, pointHoverRadius:7,
+          borderWidth:2, yAxisID:'y2'
+        }
+      ];
+      rptMakeChart('relatedItemChart','bar',lblM,d15Ds, {
+        plugins:{
+          legend:{ display:true },
+          tooltip:{
+            callbacks:{
+              label: ctx => {
+                if (ctx.dataset.yAxisID === 'y2') return ctx.dataset.label+': '+(ctx.parsed.y!=null?ctx.parsed.y.toFixed(1)+'%':'N/A');
+                return ctx.dataset.label+': ₩'+Math.round(ctx.parsed.y/1000000*10)/10+'M';
+              }
+            }
+          }
+        },
+        scales:{
+          y:{ beginAtZero:true, position:'left',  ticks:{ callback:v=>'₩'+(v/1000000).toFixed(0)+'M' } },
+          y2:{ beginAtZero:false, position:'right', grid:{ drawOnChartArea:false },
+               ticks:{ callback:v=>v+'%' } }
+        }
+      });
+
+      // 16. 월별 할인율 추이
+      const d16 = await rptFetch('report-monthly', { agg_col:'할인가', extra_col:'정상가' });
+      const dcRate = d16.current.map((v,i) => {
+        const norm = Array.isArray(d16.current2) ? d16.current2[i] : 0;
+        return norm > 0 ? +((1 - v / norm) * 100).toFixed(1) : 0;
+      });
+      const dcPrev = (d16.prev || []).map((v,i) => {
+        const norm = Array.isArray(d16.prev2) ? d16.prev2[i] : 0;
+        return norm > 0 ? +((1 - v / norm) * 100).toFixed(1) : 0;
+      });
+      const dcDs = [];
+      if (!hide && dcPrev.some(v=>v>0)) dcDs.push({ label:py+'년', data:dcPrev, borderColor:'#667eea', backgroundColor:'rgba(102,126,234,0.1)', fill:true, tension:0.4 });
+      dcDs.push({ label:hide?'할인율':yr+'년', data:dcRate, borderColor:'#f7934f', backgroundColor:'rgba(247,147,79,0.1)', fill:true, tension:0.4 });
+      rptMakeChart('discountRateChart','line',lblM,dcDs,
+        { plugins:{legend:{display:!hide}}, scales:{y:{beginAtZero:true, ticks:{callback:v=>v.toFixed(1)+'%'}}} });
+
+    } else {
+      // ESSA
+      const da = await rptFetch('report-query', { group_col:'연령대' });
+      rptTwoBar('ageChart', da);
+      const db = await rptFetch('report-query', { group_col:'판매자' });
+      rptTwoBar('essaSellerChart', db);
+      const dc = await rptFetch('report-query', { group_col:'소재' });
+      rptTwoBar('essaMaterialSalesChart', dc);
+      const dd = await rptFetch('report-query', { group_col:'소재', agg_col:'수량' });
+      rptTwoBar('essaMaterialQtyChart', dd, v=>v+'개');
+      const de = await rptFetch('report-query', { group_col:'상품명', agg_col:'수량', limit:10 });
+      rptTwoBar('productQtyChart', de, v=>v+'개');
+      const df = await rptFetch('report-query', { group_col:'색상', agg_col:'수량', limit:10 });
+      rptTwoBar('colorQtyChart', df, v=>v+'개');
+    }
+  } catch(e) {
+    console.error('loadReport error', e);
+    toast('리포트 로드 오류: '+e.message, 'error');
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 👥 고객 조회
+// ══════════════════════════════════════════════════════════════════════════════
+// 당월(한국시간 기준) — 목록/고객조회 기본 필터
+function curYM() { const d = new Date(Date.now() + 9*3600*1000); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1 }; }
+function applyDefaultMonthFilter() {
+  const { y, m } = curYM();
+  const ys = document.getElementById('filter-year');
+  if (![...ys.options].some(o => o.value === String(y))) {
+    const opt = document.createElement('option'); opt.value = String(y); opt.textContent = String(y); ys.appendChild(opt);
+  }
+  ys.value = String(y);
+  document.getElementById('filter-month').value = String(m);
+}
+let custState = { year: String(curYM().y), month: String(curYM().m), name:'', region:'', page:1 };
+let custDebounceTimer = null;
+
+async function initCustomer() {
+  const el = document.getElementById('page-customer');
+  if (!el) return;
+
+  let years = [], filters = { names:[], regions:[] };
+  try {
+    [years, filters] = await Promise.all([
+      fetch('/api/'+currentStore+'/years').then(r=>r.json()),
+      fetch('/api/'+currentStore+'/customer-filters').then(r=>r.json()),
+    ]);
+  } catch(e) { console.warn('customer filters error', e); }
+
+  const yearOpts = ['<option value="">전체 년도</option>', ...years.map(y=>`<option value="${y}" ${String(custState.year)===String(y)?'selected':''}>${y}년</option>`)].join('');
+  const monthOpts = ['<option value="">전체 월</option>', ...Array.from({length:12},(_,i)=>`<option value="${i+1}" ${String(custState.month)===String(i+1)?'selected':''}>${i+1}월</option>`)].join('');
+  const regionOpts = ['<option value="">전체 지역</option>', ...filters.regions.map(r=>`<option value="${r}">${r}</option>`)].join('');
+
+  el.innerHTML = `
+  <div class="card" style="margin-bottom:14px">
+    <div class="filter-bar">
+      <select class="form-input" id="cust-year" style="width:100px" onchange="custState.year=this.value;custState.page=1;loadCustomer()">${yearOpts}</select>
+      <select class="form-input" id="cust-month" style="width:80px" onchange="custState.month=this.value;custState.page=1;loadCustomer()">${monthOpts}</select>
+      <input class="form-input" id="cust-name" style="width:150px" placeholder="고객명 검색..." oninput="debounceCustomerSearch()">
+      <select class="form-input" id="cust-region" style="width:110px" onchange="custState.region=this.value;custState.page=1;loadCustomer()">${regionOpts}</select>
+      <button class="btn btn-ghost btn-sm" onclick="custState={year:String(curYM().y),month:String(curYM().m),name:'',region:'',page:1};initCustomer()">초기화</button>
+    </div>
+  </div>
+  <div id="cust-result"></div>
+  <div id="cust-pagination" style="display:flex;gap:6px;justify-content:center;margin-top:14px;flex-wrap:wrap"></div>`;
+
+  loadCustomer();
+}
+
+function debounceCustomerSearch() {
+  clearTimeout(custDebounceTimer);
+  custDebounceTimer = setTimeout(() => {
+    custState.name = document.getElementById('cust-name').value;
+    custState.page = 1;
+    loadCustomer();
+  }, 300);
+}
+
+async function loadCustomer() {
+  const el = document.getElementById('cust-result');
+  if (!el) return;
+  el.innerHTML = '<div style="color:var(--muted);padding:20px">로딩 중...</div>';
+
+  const params = new URLSearchParams({ ...custState, size: 50 });
+  const res = await fetch('/api/'+currentStore+'/customers?'+params);
+  const data = await res.json();
+
+  if (!data.rows || !data.rows.length) {
+    el.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);padding:40px">데이터가 없습니다</div>';
+    return;
+  }
+
+  const isAce = currentStore === 'ACE';
+  const accentColor = isAce ? 'var(--ace)' : 'var(--essa)';
+  const accentBg = isAce ? '#0d2144' : '#2a1a0d';
+  
+  // 고객명 + 판매일로 그룹화
+  const grouped = {};
+  data.rows.forEach(r => {
+    const key = `${r.고객명}_${(r.판매일||'').slice(0,10)}`;
+    if (!grouped[key]) {
+      grouped[key] = {
+        고객명: r.고객명,
+        판매일: r.판매일,
+        판매자: r.판매자,
+        배송일: r.배송일,
+        지역1: r.지역1,
+        지역2: r.지역2,
+        지역3: r.지역3,
+        연락처: r.연락처,
+        items: []
+      };
+    }
+    grouped[key].items.push(r);
+  });
+
+  const cards = Object.values(grouped).map((group, idx) => {
+    const 주소 = [group.지역1, group.지역2, group.지역3].filter(v => v).join(' / ');
+    const 판매일자 = new Date(group.판매일);
+    const 요일 = ['일','월','화','수','목','금','토'][판매일자.getDay()];
+    const 판매일포맷 = `${판매일자.getFullYear()}년 ${판매일자.getMonth()+1}월 ${판매일자.getDate()}일(${요일})`;
+    
+    let 배송일포맷 = '-';
+    if (group.배송일) {
+      const 배송일자 = new Date(group.배송일);
+      const 배송요일 = ['일','월','화','수','목','금','토'][배송일자.getDay()];
+      배송일포맷 = `${배송일자.getFullYear()}년 ${배송일자.getMonth()+1}월 ${배송일자.getDate()}일(${배송요일})`;
+    }
+
+    // 총 금액 계산
+    const 총금액 = group.items.reduce((sum, item) => sum + (Number(item.할인가) || 0), 0);
+
+    const itemsHtml = group.items.map((item, itemIdx) => {
+      // 상품 정보
+      const 상품부분 = [item.상품명, item.규격, item.등급||item.색상].filter(v => v);
+      if (item.수량) 상품부분.push(`${item.수량}개`);
+      const 상품정보 = 상품부분.join(' / ');
+      
+      // 할인율 계산
+      let 할인율 = '';
+      if (item['D.C%']) {
+        할인율 = (Number(item['D.C%']) * 100).toFixed(1) + '%';
+      }
+      
+      // 결제 정보
+      const 결제방법 = [];
+      if (item.카드) 결제방법.push(`카드 ${Math.round(item.카드).toLocaleString('ko-KR')}원`);
+      if (item.현금) 결제방법.push(`현금 ${Math.round(item.현금).toLocaleString('ko-KR')}원`);
+      if (item.지역상품권) 결제방법.push(`지역상품권 ${Math.round(item.지역상품권).toLocaleString('ko-KR')}원`);
+      if (item.카드형상품권) 결제방법.push(`카드형상품권 ${Math.round(item.카드형상품권).toLocaleString('ko-KR')}원`);
+      if (item.QR결제) 결제방법.push(`QR ${Math.round(item.QR결제).toLocaleString('ko-KR')}원`);
+      const 결제 = 결제방법.join(', ') || '-';
+
+      return `
+        <div style="background:var(--bg3);border-left:3px solid ${accentColor};border-radius:6px;padding:10px 12px;margin-top:8px">
+          <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:6px">상품: ${상품정보}</div>
+          ${item.구매용도 ? `<div style="font-size:11px;color:var(--muted);margin-bottom:4px">구매용도: ${item.구매용도}</div>` : ''}
+          <div style="font-weight:700;color:${accentColor};font-size:14px;margin-bottom:4px">${Math.round(Number(item.할인가)||0).toLocaleString('ko-KR')}원 <span style="font-size:10px;color:var(--muted);font-weight:400">(할인가)</span></div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:2px">결제: ${결제}</div>
+          ${할인율 ? `<div style="font-size:11px;color:var(--orange);font-weight:600">할인율: ${할인율}</div>` : ''}
+        </div>`;
+    }).join('');
+
+    return `
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border)">
+          <div style="flex:1">
+            <div style="font-weight:900;font-size:16px;color:var(--text);margin-bottom:4px">${idx+1}. ${group.고객명||''}</div>
+            <div style="font-size:11px;color:var(--muted)">${주소||'-'}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:10px;color:var(--dim);margin-bottom:2px">총액</div>
+            <div style="font-size:16px;font-weight:900;color:${accentColor}">${Math.round(총금액).toLocaleString('ko-KR')}원</div>
+            <span class="tag tag-${isAce?'ace':'essa'}" style="font-size:10px;margin-top:4px;display:inline-block">${group.items.length}건</span>
+          </div>
+        </div>
+        
+        <div style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:10px">
+          <div>판매일: ${판매일포맷}</div>
+          <div>판매자: ${group.판매자||'-'}</div>
+          <div>배송일: ${배송일포맷}</div>
+        </div>
+        
+        ${itemsHtml}
+      </div>`;
+  }).join('');
+
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:10px 14px;background:var(--bg2);border-radius:8px;border:1px solid var(--border)">
+      <div style="font-size:12px;color:var(--text);font-weight:600">
+        총 <span style="color:${accentColor};font-weight:900">${data.total}</span>건 
+        <span style="color:var(--dim)">·</span> 
+        <span style="color:${accentColor};font-weight:900">${Object.keys(grouped).length}</span>명
+      </div>
+      <div style="font-size:11px;color:var(--muted)">페이지 ${custState.page}</div>
+    </div>
+    <div class="cust-grid">${cards}</div>`;
+
+  // 페이지네이션
+  const totalPages = Math.ceil(data.total / 50);
+  const pg = document.getElementById('cust-pagination');
+  if (pg && totalPages > 1) {
+    let btns = '';
+    if (custState.page > 1) {
+      btns += `<button class="btn btn-sm btn-ghost" onclick="custState.page=${custState.page-1};loadCustomer()">‹ 이전</button>`;
+    }
+    const start = Math.max(1, custState.page - 3);
+    const end = Math.min(totalPages, custState.page + 3);
+    for (let i=start; i<=end; i++) {
+      btns += `<button class="btn btn-sm ${i===custState.page?(isAce?'btn-primary':'btn-essa'):'btn-ghost'}" onclick="custState.page=${i};loadCustomer()">${i}</button>`;
+    }
+    if (custState.page < totalPages) {
+      btns += `<button class="btn btn-sm btn-ghost" onclick="custState.page=${custState.page+1};loadCustomer()">다음 ›</button>`;
+    }
+    pg.innerHTML = btns;
+  } else if (pg) {
+    pg.innerHTML = '';
+  }
+}
+
+// ── 초기화 ────────────────────────────────────────────────────────────────────
+window.addEventListener('beforeunload', () => {
+  navigator.sendBeacon('/api/shutdown');
+});
+
+window.onload = () => {
+  // 판매자 필터 옵션 채우기
+  const sel = document.getElementById('filter-seller');
+  SELLERS.forEach(s => { const opt = document.createElement('option'); opt.value=s; opt.textContent=s; sel.appendChild(opt); });
+
+  applyDefaultMonthFilter();   // 당월 기준 데이터로 시작 (ACE/ESSA 공통)
+  switchStore('ACE');
+};
+</script>
+</body>
+</html>
